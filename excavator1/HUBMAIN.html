@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Excavator Walker - EXCAVATOR-v1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-display {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .btn-industrial {
+            background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+            box-shadow: 0 4px 0 #92400e, 0 8px 20px rgba(245, 158, 11, 0.35);
+        }
+        .btn-industrial:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #92400e, 0 4px 10px rgba(245, 158, 11, 0.25);
+        }
+        .btn-secondary {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            box-shadow: 0 3px 0 #0f172a;
+        }
+        .btn-secondary:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0f172a;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden relative flex flex-col">
+
+    <!-- Top Telemetry HUD -->
+    <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl px-3.5 py-2 shadow-xl flex items-center gap-3 sm:gap-4">
+            <div class="flex items-center gap-2">
+                <div class="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></div>
+                <span id="hudLevelLabel" class="font-display font-bold text-amber-400 tracking-wider text-sm">LVL 01 // EXCAVATOR-v1</span>
+            </div>
+            <div class="h-6 w-px bg-slate-700"></div>
+            <div class="flex flex-col">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Distance</span>
+                <div class="flex items-baseline gap-1">
+                    <span id="distanceVal" class="font-display font-bold text-lg text-white">0</span>
+                    <span class="text-xs text-slate-400">/ <span id="goalVal">3482</span>m</span>
+                </div>
+            </div>
+            <div class="h-6 w-px bg-slate-700 hidden sm:block"></div>
+            <div class="hidden sm:flex flex-col">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">System</span>
+                <div id="ammoPips" class="flex items-center gap-1 mt-0.5"></div>
+            </div>
+            <div class="h-6 w-px bg-slate-700"></div>
+            <div class="flex flex-col">
+                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Status</span>
+                <span id="modeVal" class="font-display font-bold text-xs text-amber-400">CANNON ACTIVE</span>
+            </div>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-2">
+            <button id="hubBtn" class="btn-secondary text-emerald-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-emerald-500/40 flex items-center gap-1.5">
+                <span>LEVEL HUB [H]</span>
+            </button>
+            <button id="bossTeleportBtn" class="btn-secondary text-amber-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-amber-500/40 flex items-center gap-1.5">
+                <span>TEST: TELEPORT TO BOSS</span>
+            </button>
+            <button id="shieldToggleBtn" class="btn-secondary text-cyan-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-cyan-500/40 flex items-center gap-1.5">
+                <span>SHIELD [SHIFT]</span>
+            </button>
+            <button id="soundToggleBtn" class="btn-secondary text-slate-200 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-600/80">
+                SFX: ON
+            </button>
+            <button id="resetBtn" class="btn-secondary text-slate-200 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-slate-600/80">
+                RESET [R]
+            </button>
+        </div>
+    </header>
+
+    <!-- Boss Health Bar HUD -->
+    <div id="bossHud" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-lg bg-slate-950/90 backdrop-blur-md border-2 border-red-500/70 rounded-2xl p-3 shadow-2xl pointer-events-none">
+        <div class="flex items-center justify-between mb-1.5">
+            <span id="bossNameText" class="font-display font-bold text-xs sm:text-sm tracking-wider text-red-400 uppercase">BOSS: QUARRY OVERLORD MK-IV</span>
+            <span id="bossPhaseText" class="font-display font-bold text-[11px] text-amber-400">PHASE 1</span>
+        </div>
+        <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+            <div id="bossHpBar" class="h-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Action Controls -->
+    <div class="fixed bottom-4 left-4 right-4 z-20 flex md:hidden justify-between items-center pointer-events-none">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="touchLeft" class="btn-secondary w-14 h-14 rounded-2xl border border-slate-600 font-display font-bold text-lg text-white">◀</button>
+            <button id="touchRight" class="btn-secondary w-14 h-14 rounded-2xl border border-slate-600 font-display font-bold text-lg text-white">▶</button>
+            <button id="touchJump" class="btn-secondary px-4 h-14 rounded-2xl border border-amber-500/50 font-display font-bold text-xs text-amber-300">JUMP</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="touchShield" class="btn-secondary px-4 h-14 rounded-2xl border border-cyan-500/50 font-display font-bold text-xs text-cyan-300">SHIELD</button>
+            <button id="touchFire" class="btn-industrial px-5 h-14 rounded-2xl font-display font-bold text-sm text-slate-950">FIRE</button>
+        </div>
+    </div>
+
+    <main class="flex-1 w-full h-full relative">
+        <canvas id="gameCanvas"></canvas>
+    </main>
+
+    <!-- Start / Hub / Victory Modal -->
+    <div id="overlayModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div id="modalBadge" class="w-16 h-16 bg-amber-500/20 border border-amber-500/40 rounded-2xl mx-auto flex items-center justify-center mb-3 text-amber-400 font-display font-bold text-2xl shadow-lg">
+                HUB
+            </div>
+            <h1 id="modalTitle" class="font-display text-2xl sm:text-3xl font-bold text-white mb-1">EXCAVATOR CAMPAIGN HUB</h1>
+            <p id="modalDesc" class="text-slate-300 text-xs sm:text-sm mb-5 leading-relaxed">
+                Select any of the 6 sectors below. <strong class="text-amber-400">Level 01</strong> and <strong class="text-orange-400">Level 02</strong> launch their linked standalone builds directly, or click Unlock All to jump straight into any sector.
+            </p>
+            <div id="levelGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-5 text-left"></div>
+            <div id="statsBox" class="hidden bg-slate-950/80 border border-slate-800 rounded-2xl p-4 mb-5 grid grid-cols-2 gap-3 text-left">
+                <div>
+                    <div class="text-[10px] uppercase text-slate-400 font-semibold">Run Time</div>
+                    <div id="statTime" class="font-display font-bold text-lg text-amber-400">0.0s</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase text-slate-400 font-semibold">Shots Fired</div>
+                    <div id="statShots" class="font-display font-bold text-lg text-cyan-400">0</div>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="startBtn" class="btn-industrial flex-1 py-3.5 rounded-2xl font-display font-bold text-slate-950 text-base uppercase tracking-wider">
+                    LAUNCH LEVEL 01
+                </button>
+                <button id="unlockAllBtn" class="btn-secondary px-4 py-3.5 rounded-2xl font-display font-bold text-xs text-slate-300 border border-slate-600 uppercase tracking-wider">
+                    UNLOCK ALL
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Synthesized Web Audio SFX Engine
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playCannonBlast() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(36, now + 0.28);
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.31);
+            }
+            playShieldSwap(active) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(active ? 320 : 520, now);
+                osc.frequency.exponentialRampToValueAtTime(active ? 680 : 240, now + 0.14);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+            playShieldBlock() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+            playShieldHop() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+            playLegJump() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(380, now + 0.14);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+            playExplosion() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(110, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 0.35);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.37);
+            }
+        }
+        const sound = new SoundEngine();
+
+        // Procedural Web Audio Music Engine
+        class MusicEngine {
+            constructor() {
+                this.ctx = null;
+                this.playing = false;
+                this.timer = null;
+                this.step = 0;
+                this.mode = 'exploration';
+            }
+            start() {
+                if (this.playing) return;
+                sound.init();
+                this.ctx = sound.ctx;
+                if (!this.ctx) return;
+                this.playing = true;
+                this.step = 0;
+
+                const playStep = () => {
+                    if (!this.playing || !this.ctx) return;
+                    this.tick();
+                    let interval = 210;
+                    if (this.mode === 'boss_p2') interval = 140;
+                    else if (this.mode === 'boss_p1') interval = 180;
+                    else if (this.mode === 'victory') interval = 220;
+                    this.timer = setTimeout(playStep, interval);
+                };
+                playStep();
+            }
+            stop() {
+                this.playing = false;
+                if (this.timer) clearTimeout(this.timer);
+            }
+            setMode(newMode) {
+                if (this.mode !== newMode) {
+                    this.mode = newMode;
+                    if (newMode === 'victory') this.step = 0;
+                }
+            }
+            tick() {
+                if (!this.ctx || this.ctx.state !== 'running') return;
+                const now = this.ctx.currentTime;
+
+                const explorationBass = [
+                    110.00, 110.00, 130.81, 146.83,
+                    98.00, 98.00, 110.00, 123.47,
+                    87.31, 98.00, 110.00, 130.81,
+                    146.83, 130.81, 110.00, 98.00
+                ];
+                const bossP1Bass = [
+                    82.41, 82.41, 98.00, 110.00,
+                    73.42, 82.41, 92.50, 98.00,
+                    65.41, 73.42, 82.41, 92.50,
+                    110.00, 98.00, 82.41, 73.42
+                ];
+                const bossP2Bass = [
+                    73.42, 73.42, 87.31, 98.00,
+                    65.41, 73.42, 82.41, 87.31,
+                    55.00, 65.41, 73.42, 87.31,
+                    98.00, 87.31, 73.42, 65.41
+                ];
+                const victoryBass = [
+                    196.00, 246.94, 293.66, 392.00,
+                    220.00, 277.18, 329.63, 440.00,
+                    261.63, 329.63, 392.00, 523.25,
+                    392.00, 493.88, 587.33, 783.99
+                ];
+
+                let bassNotes = explorationBass;
+                if (this.mode === 'boss_p1') bassNotes = bossP1Bass;
+                if (this.mode === 'boss_p2') bassNotes = bossP2Bass;
+                if (this.mode === 'victory') bassNotes = victoryBass;
+
+                const freq = bassNotes[this.step % bassNotes.length];
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = (this.mode === 'victory') ? 'sawtooth' : ((this.mode === 'boss_p2') ? 'sawtooth' : (this.mode === 'boss_p1' ? 'square' : 'triangle'));
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(this.mode === 'victory' ? 0.22 : 0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + (this.mode === 'victory' ? 0.32 : 0.19));
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + (this.mode === 'victory' ? 0.34 : 0.2));
+
+                const explorationLead = [220.00, 261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 261.63];
+                const bossP1Lead = [329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00];
+                const bossP2Lead = [440.00, 523.25, 659.25, 783.99, 880.00, 783.99, 659.25, 523.25];
+                const victoryLead = [392.00, 493.88, 587.33, 783.99, 659.25, 783.99, 987.77, 1174.66];
+
+                let leadNotes = explorationLead;
+                if (this.mode === 'boss_p1') leadNotes = bossP1Lead;
+                if (this.mode === 'boss_p2') leadNotes = bossP2Lead;
+                if (this.mode === 'victory') leadNotes = victoryLead;
+
+                const leadFreq = leadNotes[(Math.floor(this.step / 2)) % leadNotes.length];
+
+                const leadOsc = this.ctx.createOscillator();
+                const leadGain = this.ctx.createGain();
+                leadOsc.type = this.mode === 'victory' ? 'triangle' : (this.mode === 'boss_p2' ? 'sawtooth' : 'square');
+                leadOsc.frequency.setValueAtTime(leadFreq, now);
+
+                leadGain.gain.setValueAtTime(this.mode === 'victory' ? 0.18 : (this.mode === 'boss_p2' ? 0.08 : 0.05), now);
+                leadGain.gain.exponentialRampToValueAtTime(0.001, now + (this.mode === 'victory' ? 0.28 : 0.14));
+
+                leadOsc.connect(leadGain);
+                leadGain.connect(this.ctx.destination);
+                leadOsc.start(now);
+                leadOsc.stop(now + (this.mode === 'victory' ? 0.3 : 0.15));
+
+                this.step++;
+            }
+        }
+        const music = new MusicEngine();
+
+        // Core Constants
+        const GRAVITY = 940;
+        const GROUND_Y = 620;
+        const START_X = 180;
+        let FINISH_X = 35000;
+
+        // 6-Level Campaign Definitions (Levels 1 & 2 link to their dedicated HTML files)
+        const LEVELS = [
+            { id: 1, name: "Quarry Foothills", bossName: "QUARRY OVERLORD MK-IV", finishX: 35000, sky: "#090d16", hill: "#0f172a", plat: "#1e293b", trim: "#f59e0b", bossHp: 42, gravity: 940, enemyMult: 1.0, href: "level%201.html" },
+            { id: 2, name: "Rust Canyon", bossName: "CANYON DRILLER X1", finishX: 26000, sky: "#140b08", hill: "#23120c", plat: "#361d14", trim: "#ea580c", bossHp: 64, gravity: 940, enemyMult: 1.1, href: "level%202.html" },
+            { id: 3, name: "Smelter Foundry", bossName: "FURNACE WARDEN", finishX: 16500, sky: "#170909", hill: "#291010", plat: "#3f1717", trim: "#ef4444", bossHp: 54, gravity: 940, enemyMult: 1.15 },
+            { id: 4, name: "Low-G Crater", bossName: "ORBITAL SENTINEL", finishX: 18000, sky: "#070b19", hill: "#0f1736", plat: "#1b2754", trim: "#38bdf8", bossHp: 58, gravity: 720, enemyMult: 1.2 },
+            { id: 5, name: "Cryo Glacier", bossName: "FROST COLOSSUS", finishX: 19500, sky: "#06131a", hill: "#0c2430", plat: "#15384a", trim: "#22d3ee", bossHp: 64, gravity: 940, enemyMult: 1.25 },
+            { id: 6, name: "Toxic Sump", bossName: "SLUDGE HYDRA", finishX: 21000, sky: "#07140d", hill: "#0e2619", plat: "#163b27", trim: "#10b981", bossHp: 70, gravity: 940, enemyMult: 1.3 }
+        ];
+
+        // Game State
+        const game = {
+            started: false,
+            won: false,
+            currentLevel: 1,
+            unlockedLevel: parseInt(localStorage.getItem('excavator_unlocked') || '1', 10),
+            elapsedTime: 0,
+            shotsFired: 0,
+            screenShake: 0,
+            cameraX: 0,
+            cameraY: 0,
+            respawnX: START_X,
+            respawnY: GROUND_Y - 120,
+            bossLives: 3,
+            bossPowerupTimer: 8.0
+        };
+
+        function launchLevel(levelId) {
+            const lvl = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
+            game.currentLevel = lvl.id;
+            if (lvl.href) {
+                window.location.href = lvl.href;
+                return;
+            }
+            sound.init();
+            music.start();
+            resetFullRun();
+        }
+
+        function renderLevelHub() {
+            const grid = document.getElementById('levelGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            LEVELS.forEach((lvl) => {
+                const unlocked = lvl.id <= game.unlockedLevel;
+                const selected = lvl.id === game.currentLevel;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `p-2.5 rounded-xl border text-left transition-all ${
+                    selected
+                        ? 'bg-amber-500/20 border-amber-400 shadow-lg'
+                        : unlocked
+                            ? 'bg-slate-950/80 border-slate-700 hover:border-slate-500'
+                            : 'bg-slate-950/40 border-slate-800/60 opacity-50 cursor-not-allowed'
+                }`;
+                const badgeText = !unlocked ? 'LOCKED' : (lvl.href ? 'LINKED' : 'READY');
+                const badgeColor = !unlocked ? 'text-slate-500' : (lvl.href ? 'text-amber-400' : 'text-emerald-400');
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-display font-bold text-xs ${selected ? 'text-amber-400' : 'text-slate-300'}">LVL ${String(lvl.id).padStart(2, '0')}</span>
+                        <span class="text-[10px] font-bold ${badgeColor}">${badgeText}</span>
+                    </div>
+                    <div class="font-display font-bold text-xs text-white truncate">${lvl.name}</div>
+                    <div class="text-[10px] text-slate-400 truncate mt-0.5">${Math.floor((lvl.finishX - START_X) / 10)}m • HP ${lvl.bossHp}</div>
+                `;
+                if (unlocked) {
+                    btn.addEventListener('click', () => {
+                        game.currentLevel = lvl.id;
+                        const startBtn = document.getElementById('startBtn');
+                        if (startBtn) startBtn.textContent = `LAUNCH LEVEL ${String(lvl.id).padStart(2, '0')}`;
+                        renderLevelHub();
+                        if (lvl.href) {
+                            window.location.href = lvl.href;
+                        }
+                    });
+                }
+                grid.appendChild(btn);
+            });
+        }
+
+        // Player Excavator State
+        const excavator = {
+            x: START_X,
+            y: GROUND_Y - 120,
+            vx: 0,
+            vy: 0,
+            width: 74,
+            height: 44,
+            onGround: false,
+            coyoteTimer: 0,
+            jumpBufferTimer: 0,
+            walkPhase: 0,
+            facing: 1,
+            aimX: 400,
+            aimY: 400,
+            gunAngle: 0,
+            shieldActive: false,
+            shieldHopCooldown: 0,
+            shells: 999,
+            maxShells: 999,
+            reloadTimer: 0,
+            recoilAnim: 0,
+            rapidFireTimer: 0,
+            laserBoostTimer: 0,
+            jumpBoostTimer: 0,
+            speedBoostTimer: 0,
+            firingLaserBeam: false,
+            armShoulder: { x: 0, y: 0 },
+            armElbow: { x: 0, y: 0 },
+            armWrist: { x: 0, y: 0 },
+            muzzle: { x: 0, y: 0 }
+        };
+
+        // Input State
+        const keys = {
+            left: false,
+            right: false,
+            jumpHeld: false
+        };
+        const pointer = {
+            screenX: width * 0.65,
+            screenY: height * 0.45
+        };
+
+        // World Entities
+        let platforms = [];
+        let checkpoints = [];
+        let spikes = [];
+        let enemies = [];
+        let powerups = [];
+        let playerShells = [];
+        let enemyShells = [];
+        let particles = [];
+        let boss = null;
+        let bossLasers = [];
+        let bossShockwaves = [];
+
+        function buildCourse() {
+            const lvl = LEVELS[game.currentLevel - 1] || LEVELS[0];
+            FINISH_X = lvl.finishX;
+            document.getElementById('goalVal').textContent = Math.floor((FINISH_X - START_X) / 10);
+            const hudLabel = document.getElementById('hudLevelLabel');
+            if (hudLabel) hudLabel.textContent = `LVL ${String(lvl.id).padStart(2, '0')} // ${lvl.name.toUpperCase()}`;
+            const bossTitleEl = document.getElementById('bossNameText');
+            if (bossTitleEl) bossTitleEl.textContent = `BOSS: ${lvl.bossName}`;
+
+            buildProceduralSectorCourse(lvl);
+        }
+
+        function buildProceduralSectorCourse(lvl) {
+            platforms = [{ x: -300, y: GROUND_Y, w: 1100, h: 320, type: 'ground' }];
+            checkpoints = [];
+            spikes = [];
+            enemies = [];
+            powerups = [];
+
+            const arenaStart = lvl.finishX - 2800;
+            let cursorX = 880;
+            let sectorIdx = 0;
+            const enemyTypes = ['drone', 'heavy', 'turret', 'seeker'];
+            const pwTypes = ['rapid', 'laser', 'jump'];
+
+            while (cursorX < arenaStart - 450) {
+                const isGround = sectorIdx % 4 === 0;
+                const w = isGround ? 640 : 320 + (sectorIdx % 3) * 60;
+                const yOffset = isGround ? 0 : ((sectorIdx % 3) + 1) * 48;
+                const y = GROUND_Y - yOffset;
+                platforms.push({ x: cursorX, y, w, h: 320 + yOffset, type: isGround ? 'ground' : 'platform' });
+
+                if (isGround && sectorIdx > 0) {
+                    checkpoints.push({ x: cursorX + 90, y: GROUND_Y, label: `CP ${checkpoints.length + 1}`, activated: false });
+                }
+
+                if (sectorIdx % 2 === 1 && w >= 320) {
+                    spikes.push({ x: cursorX + Math.floor(w * 0.4), y: y - 22, w: 96, h: 22 });
+                }
+
+                const eType = enemyTypes[(sectorIdx + lvl.id) % enemyTypes.length];
+                const baseHp = Math.ceil((eType === 'turret' ? 5 : eType === 'heavy' ? 4 : 3) * lvl.enemyMult);
+                enemies.push({
+                    x: cursorX + w * 0.5,
+                    y: y - (eType === 'turret' ? 24 : 58),
+                    vx: eType === 'turret' ? 0 : (sectorIdx % 2 === 0 ? 70 : -70) * Math.min(1.5, lvl.enemyMult),
+                    patrolMin: cursorX + 30,
+                    patrolMax: cursorX + w - 30,
+                    hp: baseHp,
+                    maxHp: baseHp,
+                    radius: eType === 'heavy' ? 27 : 24,
+                    shootTimer: 0.7,
+                    type: eType
+                });
+
+                if (sectorIdx % 3 === 1) {
+                    const pType = pwTypes[(sectorIdx + lvl.id) % pwTypes.length];
+                    powerups.push({
+                        x: cursorX + w * 0.5,
+                        y: y - 115,
+                        type: pType,
+                        collected: false,
+                        radius: 18,
+                        label: pType.toUpperCase()
+                    });
+                }
+
+                cursorX += w + 95;
+                sectorIdx++;
+            }
+
+            checkpoints.push({ x: arenaStart + 70, y: GROUND_Y, label: 'BOSS GATE', activated: false });
+            platforms.push(
+                { x: arenaStart, y: GROUND_Y, w: 3200, h: 320, type: 'ground' },
+                { x: arenaStart + 220, y: GROUND_Y - 115, w: 260, h: 24, type: 'platform' },
+                { x: arenaStart + 1000, y: GROUND_Y - 165, w: 280, h: 24, type: 'platform' },
+                { x: arenaStart + 1800, y: GROUND_Y - 115, w: 260, h: 24, type: 'platform' }
+            );
+
+            powerups.push(
+                { x: arenaStart + 300, y: GROUND_Y - 140, type: 'rapid', collected: false, radius: 18, label: 'RAPID' },
+                { x: arenaStart + 1100, y: GROUND_Y - 190, type: 'laser', collected: false, radius: 18, label: 'LASER' }
+            );
+
+            boss = {
+                x: arenaStart + 1400,
+                y: GROUND_Y - 95,
+                vx: 0,
+                vy: 0,
+                radius: 54 + Math.min(14, lvl.id),
+                hp: lvl.bossHp,
+                maxHp: lvl.bossHp,
+                active: false,
+                defeated: false,
+                state: 'idle',
+                stateTimer: 1.9,
+                moveIndex: 0,
+                hoverPhase: 0,
+                hitFlash: 0,
+                laserStartAng: 0,
+                laserEndAng: 0,
+                laserCurrentAng: 0,
+                arenaMinX: arenaStart + 20,
+                arenaMaxX: arenaStart + 3180
+            };
+
+            game.bossLives = 3;
+            game.bossPowerupTimer = 8.0;
+            bossLasers = [];
+            bossShockwaves = [];
+            const bossHud = document.getElementById('bossHud');
+            if (bossHud) bossHud.classList.add('hidden');
+        }
+
+        function updateBossHUD() {
+            const hud = document.getElementById('bossHud');
+            if (!hud || !boss) return;
+            if (boss.active && !boss.defeated) {
+                hud.classList.remove('hidden');
+                const pct = Math.max(0, (boss.hp / boss.maxHp) * 100);
+                document.getElementById('bossHpBar').style.width = pct + '%';
+                const phaseEl = document.getElementById('bossPhaseText');
+                if (boss.hp <= boss.maxHp * 0.5) {
+                    phaseEl.textContent = `PHASE 2 // OVERDRIVE (LIVES: ${game.bossLives})`;
+                    phaseEl.className = 'font-display font-bold text-[11px] text-red-400 animate-pulse';
+                } else {
+                    phaseEl.textContent = `PHASE 1 (LIVES: ${game.bossLives})`;
+                    phaseEl.className = 'font-display font-bold text-[11px] text-amber-400';
+                }
+            } else {
+                hud.classList.add('hidden');
+            }
+        }
+
+        function spawnParticles(x, y, color, count, speed = 220, life = 0.55) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = (0.25 + Math.random() * 0.75) * speed;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 40,
+                    size: 2.5 + Math.random() * 4.5,
+                    color,
+                    life: life * (0.6 + Math.random() * 0.6),
+                    maxLife: life
+                });
+            }
+        }
+
+        function spawnMuzzleBlast(x, y, angle) {
+            for (let i = 0; i < 16; i++) {
+                const spread = angle + (Math.random() - 0.5) * 0.75;
+                const spd = 160 + Math.random() * 340;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(spread) * spd,
+                    vy: Math.sin(spread) * spd,
+                    size: 3 + Math.random() * 5,
+                    color: i % 2 === 0 ? '#fbbf24' : '#f97316',
+                    life: 0.28 + Math.random() * 0.22,
+                    maxLife: 0.5
+                });
+            }
+        }
+
+        function updateAmmoHUD() {
+            const container = document.getElementById('ammoPips');
+            if (!container) return;
+            const status = excavator.speedBoostTimer > 0 ? 'SUPER SPEED & JUMP ACTIVE' : 'CANNON READY';
+            container.innerHTML = `<span class="font-display font-bold text-amber-400 text-xs">${status}</span>`;
+        }
+
+        function toggleShield(forceState) {
+            excavator.shieldActive = typeof forceState === 'boolean' ? forceState : !excavator.shieldActive;
+            sound.playShieldSwap(excavator.shieldActive);
+            const modeEl = document.getElementById('modeVal');
+            const shieldBtn = document.getElementById('shieldToggleBtn');
+            if (excavator.shieldActive) {
+                modeEl.textContent = 'SHIELD ACTIVE';
+                modeEl.className = 'font-display font-bold text-xs text-cyan-400';
+                shieldBtn.classList.add('border-cyan-400', 'bg-cyan-950/60');
+            } else {
+                modeEl.textContent = 'CANNON ACTIVE';
+                modeEl.className = 'font-display font-bold text-xs text-amber-400';
+                shieldBtn.classList.remove('border-cyan-400', 'bg-cyan-950/60');
+            }
+        }
+
+        function requestJump() {
+            if (!game.started || game.won) return;
+            excavator.jumpBufferTimer = 0.14;
+        }
+
+        function triggerPrimaryAction() {
+            if (!game.started || game.won) return;
+            sound.init();
+
+            if (excavator.shieldActive) {
+                if (excavator.shieldHopCooldown <= 0 && (excavator.onGround || excavator.coyoteTimer > 0)) {
+                    const dirX = Math.cos(excavator.gunAngle);
+                    const dirY = Math.sin(excavator.gunAngle);
+                    excavator.vx += dirX * 360;
+                    excavator.vy = Math.min(-340, dirY * 420 - 220);
+                    excavator.onGround = false;
+                    excavator.coyoteTimer = 0;
+                    excavator.shieldHopCooldown = 0.65;
+                    sound.playShieldHop();
+                    spawnParticles(excavator.x, excavator.y + 18, '#22d3ee', 14, 200, 0.45);
+                }
+                return;
+            }
+
+            if (excavator.laserBoostTimer > 0) {
+                excavator.firingLaserBeam = true;
+                return;
+            }
+
+            const inBossArea = boss && boss.active && !boss.defeated;
+            const cooldownLimit = excavator.rapidFireTimer > 0 ? (inBossArea ? 0.18 : 0.0) : 0.5;
+            if (excavator.reloadTimer > 0) return;
+
+            excavator.reloadTimer = cooldownLimit;
+            excavator.recoilAnim = 1.0;
+            game.shotsFired++;
+            game.screenShake = Math.max(game.screenShake, 6);
+            sound.playCannonBlast();
+
+            const dirX = Math.cos(excavator.gunAngle);
+            const dirY = Math.sin(excavator.gunAngle);
+            const muzzleX = excavator.muzzle.x + dirX * 14;
+            const muzzleY = excavator.muzzle.y + dirY * 14;
+            spawnMuzzleBlast(muzzleX, muzzleY, excavator.gunAngle);
+
+            playerShells.push({
+                x: muzzleX,
+                y: muzzleY,
+                prevX: muzzleX,
+                prevY: muzzleY,
+                vx: dirX * 920 + excavator.vx * 0.25,
+                vy: dirY * 920 + excavator.vy * 0.25,
+                radius: 7,
+                damage: (inBossArea && excavator.rapidFireTimer > 0) ? 0.35 : 1,
+                life: 2.0
+            });
+        }
+
+        function teleportToBoss() {
+            if (!game.started) {
+                document.getElementById('overlayModal').classList.add('hidden');
+                game.started = true;
+            }
+            excavator.x = boss ? boss.arenaMinX + 40 : 32250;
+            excavator.y = GROUND_Y - 100;
+            excavator.vx = 0;
+            excavator.vy = 0;
+            excavator.shells = excavator.maxShells;
+            game.bossLives = 3;
+            updateAmmoHUD();
+            updateBossHUD();
+            sound.playShieldSwap(true);
+            spawnParticles(excavator.x, excavator.y, '#fbbf24', 28, 280, 0.7);
+        }
+
+        function respawnAtCheckpoint() {
+            sound.playExplosion();
+            spawnParticles(excavator.x, excavator.y, '#f97316', 24, 280, 0.7);
+            game.screenShake = 12;
+
+            if (boss && boss.active && !boss.defeated) {
+                game.bossLives--;
+                updateBossHUD();
+                if (game.bossLives <= 0) {
+                    excavator.x = boss.arenaMinX + 50;
+                    excavator.y = GROUND_Y - 60;
+                    game.bossLives = 3;
+                    boss.hp = boss.maxHp;
+                    boss.state = 'idle';
+                    boss.stateTimer = 1.8;
+                    boss.moveIndex = 0;
+                    updateBossHUD();
+                } else {
+                    excavator.x = Math.max(boss.arenaMinX + 80, Math.min(boss.arenaMaxX - 80, excavator.x));
+                    excavator.y = GROUND_Y - 100;
+                }
+            } else {
+                excavator.x = game.respawnX;
+                excavator.y = game.respawnY;
+            }
+
+            excavator.vx = 0;
+            excavator.vy = 0;
+            excavator.onGround = false;
+            excavator.shells = excavator.maxShells;
+            excavator.reloadTimer = 0;
+            playerShells = [];
+            enemyShells = [];
+            bossLasers = [];
+            bossShockwaves = [];
+            updateAmmoHUD();
+        }
+
+        function resetFullRun() {
+            buildCourse();
+            game.started = true;
+            game.won = false;
+            game.elapsedTime = 0;
+            game.shotsFired = 0;
+            game.screenShake = 0;
+            game.bossLives = 3;
+            game.respawnX = START_X;
+            game.respawnY = GROUND_Y - 120;
+
+            excavator.x = START_X;
+            excavator.y = GROUND_Y - 120;
+            excavator.vx = 0;
+            excavator.vy = 0;
+            excavator.onGround = false;
+            excavator.shells = excavator.maxShells;
+            excavator.reloadTimer = 0;
+            excavator.rapidFireTimer = 0;
+            excavator.laserBoostTimer = 0;
+            excavator.jumpBoostTimer = 0;
+            excavator.speedBoostTimer = 0;
+            excavator.firingLaserBeam = false;
+            toggleShield(false);
+            updateAmmoHUD();
+            updateBossHUD();
+
+            playerShells = [];
+            enemyShells = [];
+            particles = [];
+            game.cameraX = Math.max(0, excavator.x - width * 0.32);
+            game.cameraY = GROUND_Y - height * 0.68;
+
+            document.getElementById('overlayModal').classList.add('hidden');
+        }
+
+        function updateArmKinematics() {
+            const shoulderX = excavator.x + excavator.facing * 12;
+            const shoulderY = excavator.y - 14;
+            excavator.armShoulder = { x: shoulderX, y: shoulderY };
+
+            const worldTargetX = pointer.screenX + game.cameraX;
+            const worldTargetY = pointer.screenY + game.cameraY;
+            excavator.aimX = worldTargetX;
+            excavator.aimY = worldTargetY;
+
+            const dx = worldTargetX - shoulderX;
+            const dy = worldTargetY - shoulderY;
+            const aimAngle = Math.atan2(dy, dx);
+            excavator.gunAngle = aimAngle;
+            if (Math.abs(dx) > 12) {
+                excavator.facing = dx >= 0 ? 1 : -1;
+            }
+
+            const L1 = 44;
+            const L2 = 42;
+            const desiredReach = Math.min(L1 + L2 - 4, Math.max(24, Math.hypot(dx, dy) * 0.52));
+            const wristTargetX = shoulderX + Math.cos(aimAngle) * desiredReach;
+            const wristTargetY = shoulderY + Math.sin(aimAngle) * desiredReach;
+
+            const dist = Math.hypot(wristTargetX - shoulderX, wristTargetY - shoulderY);
+            const cosElbow = Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - dist * dist) / (2 * L1 * L2)));
+            const elbowBend = (Math.PI - Math.acos(cosElbow)) * (-excavator.facing);
+
+            const baseAngle = Math.atan2(wristTargetY - shoulderY, wristTargetX - shoulderX);
+            const shoulderAngle = baseAngle - elbowBend * 0.5;
+
+            const elbowX = shoulderX + Math.cos(shoulderAngle) * L1;
+            const elbowY = shoulderY + Math.sin(shoulderAngle) * L1;
+
+            const wristX = elbowX + Math.cos(shoulderAngle + elbowBend) * L2;
+            const wristY = elbowY + Math.sin(shoulderAngle + elbowBend) * L2;
+
+            const recoilOffset = excavator.recoilAnim * 8;
+            const barrelLen = 38 - recoilOffset;
+            const muzzleX = wristX + Math.cos(aimAngle) * barrelLen;
+            const muzzleY = wristY + Math.sin(aimAngle) * barrelLen;
+
+            excavator.armElbow = { x: elbowX, y: elbowY };
+            excavator.armWrist = { x: wristX, y: wristY };
+            excavator.muzzle = { x: muzzleX, y: muzzleY };
+        }
+
+        function segmentCircleIntersect(x1, y1, x2, y2, cx, cy, r) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(cx - x1, cy - y1) <= r;
+            let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+            const closestX = x1 + t * dx;
+            const closestY = y1 + t * dy;
+            return Math.hypot(cx - closestX, cy - closestY) <= r;
+        }
+
+        function isBlockedByShield(projX, projY, projVx, projVy) {
+            if (!excavator.shieldActive) return false;
+            const shieldDist = 58;
+            const sx = excavator.armWrist.x + Math.cos(excavator.gunAngle) * shieldDist;
+            const sy = excavator.armWrist.y + Math.sin(excavator.gunAngle) * shieldDist;
+            const dist = Math.hypot(projX - sx, projY - sy);
+            if (dist > 72) return false;
+
+            const shieldDirX = Math.cos(excavator.gunAngle);
+            const shieldDirY = Math.sin(excavator.gunAngle);
+            const toProjX = (projX - excavator.x) / (Math.hypot(projX - excavator.x, projY - excavator.y) || 1);
+            const toProjY = (projY - excavator.y) / (Math.hypot(projX - excavator.x, projY - excavator.y) || 1);
+            const dot = shieldDirX * toProjX + shieldDirY * toProjY;
+            return dot > -0.1;
+        }
+
+        function update(dt) {
+            if (!game.started || game.won) return;
+
+            if (boss && boss.defeated) {
+                music.setMode('victory');
+            } else if (boss && boss.active) {
+                if (boss.hp <= boss.maxHp * 0.5) {
+                    music.setMode('boss_p2');
+                } else {
+                    music.setMode('boss_p1');
+                }
+            } else {
+                music.setMode('exploration');
+            }
+
+            game.elapsedTime += dt;
+            if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - dt * 28);
+            if (excavator.recoilAnim > 0) excavator.recoilAnim = Math.max(0, excavator.recoilAnim - dt * 5.5);
+            if (excavator.shieldHopCooldown > 0) excavator.shieldHopCooldown = Math.max(0, excavator.shieldHopCooldown - dt);
+            if (excavator.rapidFireTimer > 0) excavator.rapidFireTimer = Math.max(0, excavator.rapidFireTimer - dt);
+            if (excavator.laserBoostTimer > 0) excavator.laserBoostTimer = Math.max(0, excavator.laserBoostTimer - dt);
+            if (excavator.jumpBoostTimer > 0) excavator.jumpBoostTimer = Math.max(0, excavator.jumpBoostTimer - dt);
+            if (excavator.speedBoostTimer > 0) excavator.speedBoostTimer = Math.max(0, excavator.speedBoostTimer - dt);
+
+            if (excavator.laserBoostTimer <= 0) excavator.firingLaserBeam = false;
+            if (excavator.reloadTimer > 0) excavator.reloadTimer = Math.max(0, excavator.reloadTimer - dt);
+
+            if (boss && boss.active && !boss.defeated) {
+                game.bossPowerupTimer -= dt;
+                if (game.bossPowerupTimer <= 0) {
+                    game.bossPowerupTimer = 10.0;
+                    const types = ['rapid', 'laser'];
+                    const chosenType = types[Math.floor(Math.random() * types.length)];
+                    const spawnX = boss.arenaMinX + 150 + Math.random() * (boss.arenaMaxX - boss.arenaMinX - 300);
+                    powerups.push({
+                        x: spawnX,
+                        y: GROUND_Y - 150,
+                        type: chosenType,
+                        collected: false,
+                        radius: 18,
+                        label: chosenType.toUpperCase()
+                    });
+                    spawnParticles(spawnX, GROUND_Y - 150, chosenType === 'rapid' ? '#fbbf24' : '#ef4444', 16, 200, 0.5);
+                }
+            }
+
+            if (excavator.laserBoostTimer > 0 && excavator.firingLaserBeam) {
+                const beamLen = 1200;
+                const startX = excavator.muzzle.x;
+                const startY = excavator.muzzle.y;
+                const endX = startX + Math.cos(excavator.gunAngle) * beamLen;
+                const endY = startY + Math.sin(excavator.gunAngle) * beamLen;
+
+                game.screenShake = Math.max(game.screenShake, 4);
+                const inBossArea = boss && boss.active && !boss.defeated;
+                const bossDamageMultiplier = inBossArea ? 0.35 : 1.0;
+
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const en = enemies[j];
+                    if (segmentCircleIntersect(startX, startY, endX, endY, en.x, en.y, en.radius + 12)) {
+                        en.hp -= dt * 14 * bossDamageMultiplier;
+                        spawnParticles(en.x, en.y, '#ef4444', 3, 120, 0.2);
+                        if (en.hp <= 0) {
+                            sound.playExplosion();
+                            spawnParticles(en.x, en.y, '#f97316', 24, 260, 0.65);
+                            game.screenShake = Math.max(game.screenShake, 8);
+                            enemies.splice(j, 1);
+                        }
+                    }
+                }
+
+                if (boss && boss.active && !boss.defeated) {
+                    if (segmentCircleIntersect(startX, startY, endX, endY, boss.x, boss.y, boss.radius + 16)) {
+                        boss.hp -= dt * 16 * bossDamageMultiplier;
+                        boss.hitFlash = 0.08;
+                        spawnParticles(boss.x, boss.y, '#ef4444', 4, 160, 0.25);
+                        updateBossHUD();
+                        if (boss.hp <= 0) {
+                            boss.defeated = true;
+                            boss.active = false;
+                            bossLasers = [];
+                            bossShockwaves = [];
+                            enemyShells = [];
+                            music.setMode('victory');
+                            sound.playExplosion();
+                            spawnParticles(boss.x, boss.y, '#f97316', 55, 360, 1.1);
+                            game.screenShake = 18;
+                            updateBossHUD();
+                        }
+                    }
+                }
+            }
+
+            const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            const maxWalkSpeed = excavator.speedBoostTimer > 0 ? 680 : 315;
+            const accel = excavator.onGround ? 3200 : 1850;
+            if (moveDir !== 0) {
+                excavator.vx += moveDir * accel * dt;
+                if (Math.abs(excavator.vx) > maxWalkSpeed && Math.sign(excavator.vx) === moveDir) {
+                    excavator.vx += (moveDir * maxWalkSpeed - excavator.vx) * Math.min(1, dt * 10);
+                }
+                if (excavator.onGround) {
+                    excavator.walkPhase += dt * 14 * Math.abs(excavator.vx / maxWalkSpeed);
+                }
+            } else {
+                const friction = excavator.onGround ? 14 : 3.2;
+                excavator.vx -= excavator.vx * Math.min(1, dt * friction);
+            }
+
+            if (excavator.onGround) {
+                excavator.coyoteTimer = 0.12;
+            } else {
+                excavator.coyoteTimer = Math.max(0, excavator.coyoteTimer - dt);
+            }
+
+            if (excavator.jumpBufferTimer > 0) {
+                excavator.jumpBufferTimer = Math.max(0, excavator.jumpBufferTimer - dt);
+                if (excavator.coyoteTimer > 0) {
+                    const jumpForce = excavator.jumpBoostTimer > 0 ? -920 : -515;
+                    excavator.vy = jumpForce;
+                    excavator.onGround = false;
+                    excavator.coyoteTimer = 0;
+                    excavator.jumpBufferTimer = 0;
+                    sound.playLegJump();
+                    spawnParticles(excavator.x, excavator.y + 22, excavator.jumpBoostTimer > 0 ? '#34d399' : '#94a3b8', 14, 180, 0.4);
+                }
+            }
+
+            excavator.vy += (LEVELS[game.currentLevel - 1]?.gravity || GRAVITY) * dt;
+            const prevY = excavator.y;
+            excavator.x += excavator.vx * dt;
+            excavator.y += excavator.vy * dt;
+
+            if (excavator.x < 60) {
+                excavator.x = 60;
+                excavator.vx = 0;
+            }
+            if (boss && boss.active && !boss.defeated) {
+                if (excavator.x < boss.arenaMinX) {
+                    excavator.x = boss.arenaMinX;
+                    excavator.vx = Math.max(0, excavator.vx);
+                }
+                if (excavator.x > boss.arenaMaxX) {
+                    excavator.x = boss.arenaMaxX;
+                    excavator.vx = Math.min(0, excavator.vx);
+                }
+            }
+
+            excavator.onGround = false;
+            const footOffset = 28;
+            for (const p of platforms) {
+                const halfW = excavator.width * 0.42;
+                if (excavator.x + halfW > p.x && excavator.x - halfW < p.x + p.w) {
+                    const prevFoot = prevY + footOffset;
+                    const currFoot = excavator.y + footOffset;
+                    if (excavator.vy >= 0 && prevFoot <= p.y + 14 && currFoot >= p.y) {
+                        excavator.y = p.y - footOffset;
+                        excavator.vy = 0;
+                        excavator.onGround = true;
+                    }
+                }
+            }
+
+            if (excavator.y > GROUND_Y + 260) {
+                respawnAtCheckpoint();
+                return;
+            }
+
+            for (const s of spikes) {
+                if (
+                    excavator.x + 22 > s.x + 6 &&
+                    excavator.x - 22 < s.x + s.w - 6 &&
+                    excavator.y + footOffset > s.y + 4 &&
+                    excavator.y - 16 < s.y + s.h
+                ) {
+                    respawnAtCheckpoint();
+                    return;
+                }
+            }
+
+            for (const cp of checkpoints) {
+                if (!cp.activated && Math.abs(excavator.x - cp.x) < 48 && Math.abs(excavator.y - (cp.y - footOffset)) < 90) {
+                    cp.activated = true;
+                    game.respawnX = cp.x;
+                    game.respawnY = cp.y - 60;
+                    sound.playShieldSwap(true);
+                    spawnParticles(cp.x, cp.y - 40, '#34d399', 22, 220, 0.65);
+                }
+            }
+
+            for (const pw of powerups) {
+                if (!pw.collected && Math.hypot(excavator.x - pw.x, excavator.y - pw.y) < 38) {
+                    pw.collected = true;
+                    sound.playShieldSwap(true);
+                    const color = pw.type === 'rapid' ? '#fbbf24' : (pw.type === 'laser' ? '#ef4444' : '#34d399');
+                    spawnParticles(pw.x, pw.y, color, 20, 220, 0.6);
+
+                    const inBossArea = boss && boss.active && !boss.defeated;
+                    if (pw.type === 'rapid') {
+                        excavator.rapidFireTimer = inBossArea ? 6.0 : 14.0;
+                    } else if (pw.type === 'laser') {
+                        excavator.laserBoostTimer = inBossArea ? 3.0 : 12.0;
+                    } else if (pw.type === 'jump') {
+                        excavator.jumpBoostTimer = 15.0;
+                    }
+                    updateAmmoHUD();
+                }
+            }
+
+            updateArmKinematics();
+
+            for (let i = playerShells.length - 1; i >= 0; i--) {
+                const sh = playerShells[i];
+                sh.prevX = sh.x;
+                sh.prevY = sh.y;
+                sh.vy += GRAVITY * 0.22 * dt;
+                sh.x += sh.vx * dt;
+                sh.y += sh.vy * dt;
+                sh.life -= dt;
+
+                let hit = false;
+                for (const p of platforms) {
+                    if (sh.x > p.x && sh.x < p.x + p.w && sh.y > p.y && sh.y < p.y + p.h) {
+                        hit = true;
+                        break;
+                    }
+                }
+
+                if (!hit) {
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const en = enemies[j];
+                        if (segmentCircleIntersect(sh.prevX, sh.prevY, sh.x, sh.y, en.x, en.y, en.radius + sh.radius)) {
+                            hit = true;
+                            en.hp -= sh.damage;
+                            spawnParticles(sh.x, sh.y, '#fbbf24', 12, 200, 0.45);
+                            if (en.hp <= 0) {
+                                sound.playExplosion();
+                                spawnParticles(en.x, en.y, '#f97316', 24, 260, 0.65);
+                                game.screenShake = Math.max(game.screenShake, 8);
+                                enemies.splice(j, 1);
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                if (!hit && boss && boss.active && !boss.defeated) {
+                    if (segmentCircleIntersect(sh.prevX, sh.prevY, sh.x, sh.y, boss.x, boss.y, boss.radius + sh.radius)) {
+                        hit = true;
+                        boss.hp -= sh.damage;
+                        boss.hitFlash = 0.14;
+                        spawnParticles(sh.x, sh.y, '#fbbf24', 14, 240, 0.45);
+                        updateBossHUD();
+                        if (boss.hp <= 0) {
+                            boss.defeated = true;
+                            boss.active = false;
+                            bossLasers = [];
+                            bossShockwaves = [];
+                            enemyShells = [];
+                            sound.playExplosion();
+                            spawnParticles(boss.x, boss.y, '#f97316', 55, 360, 1.1);
+                            game.screenShake = 18;
+                            updateBossHUD();
+                        }
+                    }
+                }
+
+                if (hit || sh.life <= 0) {
+                    if (hit) spawnParticles(sh.x, sh.y, '#f59e0b', 8, 150, 0.35);
+                    playerShells.splice(i, 1);
+                }
+            }
+
+            for (const en of enemies) {
+                en.x += en.vx * dt;
+                if (en.x < en.patrolMin) {
+                    en.x = en.patrolMin;
+                    en.vx = Math.abs(en.vx);
+                } else if (en.x > en.patrolMax) {
+                    en.x = en.patrolMax;
+                    en.vx = -Math.abs(en.vx);
+                }
+
+                if (en.type === 'seeker') {
+                    const angleToPlayer = Math.atan2(excavator.y - en.y, excavator.x - en.x);
+                    en.x += Math.cos(angleToPlayer) * 45 * dt;
+                    en.y += Math.sin(angleToPlayer) * 45 * dt;
+                }
+
+                const distToPlayer = Math.hypot(excavator.x - en.x, excavator.y - en.y);
+                if (distToPlayer < 720) {
+                    en.shootTimer -= dt;
+                    if (en.shootTimer <= 0) {
+                        en.shootTimer = en.type === 'turret' ? 1.4 : (en.type === 'heavy' ? 1.8 : 2.2);
+                        const ang = Math.atan2(excavator.y - en.y, excavator.x - en.x);
+
+                        if (en.type === 'turret') {
+                            for (let b = -1; b <= 1; b++) {
+                                enemyShells.push({
+                                    x: en.x + Math.cos(ang + b * 0.2) * 26,
+                                    y: en.y + Math.sin(ang + b * 0.2) * 26,
+                                    vx: Math.cos(ang + b * 0.2) * 420,
+                                    vy: Math.sin(ang + b * 0.2) * 420,
+                                    radius: 7,
+                                    gravity: 0,
+                                    color: '#eab308',
+                                    life: 3.5
+                                });
+                            }
+                        } else if (en.type === 'heavy') {
+                            enemyShells.push({
+                                x: en.x + Math.cos(ang) * 28,
+                                y: en.y + Math.sin(ang) * 28,
+                                vx: Math.cos(ang) * 520,
+                                vy: Math.sin(ang) * 520,
+                                radius: 9,
+                                gravity: 0,
+                                color: '#dc2626',
+                                life: 3.5
+                            });
+                        } else {
+                            enemyShells.push({
+                                x: en.x + Math.cos(ang) * 26,
+                                y: en.y + Math.sin(ang) * 26,
+                                vx: Math.cos(ang) * 390,
+                                vy: Math.sin(ang) * 390,
+                                radius: 7,
+                                gravity: 0,
+                                color: '#ef4444',
+                                life: 3.0
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (boss && !boss.defeated) {
+                if (!boss.active && excavator.x >= boss.arenaMinX + 90) {
+                    boss.active = true;
+                    updateBossHUD();
+                }
+
+                if (boss.active) {
+                    boss.hoverPhase += dt * 2.4;
+                    if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+                    const isOverdrive = boss.hp <= boss.maxHp * 0.5;
+                    const speedMult = isOverdrive ? 1.55 : 1.0;
+                    const intervalMult = isOverdrive ? 0.65 : 1.0;
+
+                    boss.stateTimer -= dt;
+
+                    if (boss.state === 'idle') {
+                        const arenaCenter = (boss.arenaMinX + boss.arenaMaxX) * 0.5 - 200;
+                        const targetX = arenaCenter + Math.cos(boss.hoverPhase * (isOverdrive ? 0.85 : 0.55)) * 480;
+                        const targetY = GROUND_Y - 195 + Math.sin(boss.hoverPhase * (isOverdrive ? 1.4 : 1.0)) * 35;
+                        boss.x += (targetX - boss.x) * Math.min(1, dt * (isOverdrive ? 3.4 : 2.2));
+                        boss.y += (targetY - boss.y) * Math.min(1, dt * (isOverdrive ? 3.8 : 2.6));
+
+                        if (boss.stateTimer <= 0) {
+                            const moves = ['spread', 'sniper', 'mortar', 'laser_charge', 'slam_rise'];
+                            boss.state = moves[boss.moveIndex % moves.length];
+                            boss.moveIndex++;
+
+                            if (boss.state === 'spread') {
+                                boss.stateTimer = 1.45 * intervalMult;
+                                const baseAng = Math.atan2(excavator.y - boss.y, excavator.x - boss.x);
+                                const count = isOverdrive ? 7 : 4;
+                                for (let k = 0; k < count; k++) {
+                                    const offset = (k - (count - 1) / 2) * (isOverdrive ? 0.18 : 0.22);
+                                    enemyShells.push({
+                                        x: boss.x,
+                                        y: boss.y + 18,
+                                        vx: Math.cos(baseAng + offset) * 370 * speedMult,
+                                        vy: Math.sin(baseAng + offset) * 370 * speedMult,
+                                        radius: 8,
+                                        gravity: 0,
+                                        color: isOverdrive ? '#dc2626' : '#f97316',
+                                        life: 4.0
+                                    });
+                                }
+                                sound.playCannonBlast();
+                            } else if (boss.state === 'sniper') {
+                                boss.stateTimer = 1.9 * intervalMult;
+                                boss.burstShotsLeft = isOverdrive ? 5 : 2;
+                                boss.burstCooldown = isOverdrive ? 0.16 : 0.25;
+                            } else if (boss.state === 'mortar') {
+                                boss.stateTimer = 1.75 * intervalMult;
+                                const shellsCount = isOverdrive ? 8 : 4;
+                                for (let k = 0; k < shellsCount; k++) {
+                                    const dropX = excavator.x + (k - (shellsCount - 1) / 2) * (isOverdrive ? 140 : 190);
+                                    const flightTime = 1.35 * (isOverdrive ? 0.75 : 1.0);
+                                    const vx = (dropX - boss.x) / flightTime;
+                                    const vy = isOverdrive ? -680 : -540;
+                                    enemyShells.push({
+                                        x: boss.x,
+                                        y: boss.y - 24,
+                                        vx,
+                                        vy,
+                                        radius: 9,
+                                        gravity: 780,
+                                        color: '#eab308',
+                                        life: 3.5
+                                    });
+                                }
+                                sound.playCannonBlast();
+                            } else if (boss.state === 'laser_charge') {
+                                boss.stateTimer = (isOverdrive ? 0.7 : 1.05);
+                                boss.laserStartAng = Math.atan2(excavator.y - boss.y, excavator.x - boss.x) - (isOverdrive ? 0.75 : 0.42);
+                                boss.laserEndAng = boss.laserStartAng + (isOverdrive ? 1.5 : 0.84);
+                                boss.laserCurrentAng = boss.laserStartAng;
+                                excavator.jumpBoostTimer = 4.0;
+                                excavator.speedBoostTimer = 4.0;
+                                updateAmmoHUD();
+                            } else if (boss.state === 'slam_rise') {
+                                boss.stateTimer = 1.05 * intervalMult;
+                                boss.slamTargetX = Math.max(boss.arenaMinX + 120, Math.min(boss.arenaMaxX - 120, excavator.x));
+                            }
+                        }
+                    } else if (boss.state === 'spread') {
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.55 * intervalMult;
+                        }
+                    } else if (boss.state === 'sniper') {
+                        boss.burstCooldown -= dt;
+                        if (boss.burstShotsLeft > 0 && boss.burstCooldown <= 0) {
+                            boss.burstShotsLeft--;
+                            boss.burstCooldown = isOverdrive ? 0.18 : 0.55;
+                            const ang = Math.atan2(excavator.y - boss.y, excavator.x - boss.x);
+                            enemyShells.push({
+                                x: boss.x,
+                                y: boss.y + 10,
+                                vx: Math.cos(ang) * 470 * speedMult,
+                                vy: Math.sin(ang) * 470 * speedMult,
+                                radius: 7,
+                                gravity: 0,
+                                color: '#ef4444',
+                                life: 3.5
+                            });
+                            sound.playCannonBlast();
+                        }
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.5 * intervalMult;
+                        }
+                    } else if (boss.state === 'mortar') {
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.65 * intervalMult;
+                        }
+                    } else if (boss.state === 'laser_charge') {
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'laser_sweep';
+                            boss.stateTimer = isOverdrive ? 1.15 : 1.85;
+                            sound.playShieldSwap(true);
+                        }
+                    } else if (boss.state === 'laser_sweep') {
+                        const sweepDuration = isOverdrive ? 1.15 : 1.85;
+                        const progress = 1 - Math.max(0, boss.stateTimer / sweepDuration);
+                        boss.laserCurrentAng = boss.laserStartAng + (boss.laserEndAng - boss.laserStartAng) * progress;
+
+                        const beamLen = 2200;
+                        const endX = boss.x + Math.cos(boss.laserCurrentAng) * beamLen;
+                        const endY = boss.y + Math.sin(boss.laserCurrentAng) * beamLen;
+
+                        if (segmentCircleIntersect(boss.x, boss.y, endX, endY, excavator.x, excavator.y, 48)) {
+                            const shieldDist = 62;
+                            const sx = excavator.armWrist.x + Math.cos(excavator.gunAngle) * shieldDist;
+                            const sy = excavator.armWrist.y + Math.sin(excavator.gunAngle) * shieldDist;
+
+                            const toShieldX = sx - boss.x;
+                            const toShieldY = sy - boss.y;
+                            const shieldDistFromBoss = Math.hypot(toShieldX, toShieldY);
+                            const bossToPlayerDist = Math.hypot(excavator.x - boss.x, excavator.y - boss.y);
+
+                            const shieldActiveAndFacing = excavator.shieldActive && (shieldDistFromBoss <= bossToPlayerDist + 35) && (Math.hypot(excavator.x - sx, excavator.y - sy) < 85);
+
+                            if (shieldActiveAndFacing) {
+                                sound.playShieldBlock();
+                                spawnParticles(sx, sy, '#22d3ee', 12, 240, 0.4);
+                            } else {
+                                respawnAtCheckpoint();
+                                return;
+                            }
+                        }
+
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.75 * intervalMult;
+                        }
+                    } else if (boss.state === 'slam_rise') {
+                        boss.x += (boss.slamTargetX - boss.x) * Math.min(1, dt * 4.5);
+                        boss.y += ((GROUND_Y - 310) - boss.y) * Math.min(1, dt * 4.5);
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'slam_drop';
+                            boss.vy = isOverdrive ? 820 : 620;
+                        }
+                    } else if (boss.state === 'slam_drop') {
+                        boss.y += boss.vy * dt;
+                        if (boss.y >= GROUND_Y - boss.radius) {
+                            boss.y = GROUND_Y - boss.radius;
+                            boss.vy = 0;
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.85 * intervalMult;
+                            game.screenShake = 16;
+                            sound.playExplosion();
+                            spawnParticles(boss.x, GROUND_Y - 6, '#f97316', 26, 260, 0.65);
+
+                            bossShockwaves.push({ x: boss.x - 40, y: GROUND_Y, vx: isOverdrive ? -420 : -310, life: 3.4 });
+                            bossShockwaves.push({ x: boss.x + 40, y: GROUND_Y, vx: isOverdrive ? 420 : 310, life: 3.4 });
+                        }
+                    }
+                }
+            }
+
+            for (let i = bossShockwaves.length - 1; i >= 0; i--) {
+                const sw = bossShockwaves[i];
+                sw.x += sw.vx * dt;
+                sw.life -= dt;
+                if (Math.abs(excavator.x - sw.x) < 24 && excavator.y + footOffset > GROUND_Y - 34) {
+                    respawnAtCheckpoint();
+                    return;
+                }
+                if (sw.life <= 0) bossShockwaves.splice(i, 1);
+            }
+
+            for (let i = enemyShells.length - 1; i >= 0; i--) {
+                const es = enemyShells[i];
+                if (es.gravity) es.vy += es.gravity * dt;
+                es.x += es.vx * dt;
+                es.y += es.vy * dt;
+                es.life -= dt;
+
+                if (isBlockedByShield(es.x, es.y, es.vx, es.vy)) {
+                    sound.playShieldBlock();
+                    spawnParticles(es.x, es.y, '#22d3ee', 14, 220, 0.45);
+                    enemyShells.splice(i, 1);
+                    continue;
+                }
+
+                if (Math.hypot(es.x - excavator.x, es.y - excavator.y) < 28 + es.radius) {
+                    respawnAtCheckpoint();
+                    return;
+                }
+
+                let hitPlatform = false;
+                for (const p of platforms) {
+                    if (es.x > p.x && es.x < p.x + p.w && es.y > p.y && es.y < p.y + p.h) {
+                        hitPlatform = true;
+                        break;
+                    }
+                }
+
+                if (hitPlatform || es.life <= 0) {
+                    if (hitPlatform) spawnParticles(es.x, es.y, es.color || '#ef4444', 8, 150, 0.35);
+                    enemyShells.splice(i, 1);
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.vy += 320 * dt;
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            let targetCamX = Math.max(0, excavator.x - width * 0.34);
+            let targetCamY = Math.min(GROUND_Y - height * 0.66, excavator.y - height * 0.52);
+
+            if (boss && boss.active && !boss.defeated) {
+                const midX = (excavator.x + boss.x) * 0.5;
+                targetCamX = midX - width * 0.5;
+                targetCamX = Math.max(boss.arenaMinX - 100, Math.min(boss.arenaMaxX - width + 100, targetCamX));
+            }
+
+            game.cameraX += (targetCamX - game.cameraX) * Math.min(1, dt * 5.5);
+            game.cameraY += (targetCamY - game.cameraY) * Math.min(1, dt * 5.0);
+
+            const totalMeters = Math.floor((FINISH_X - START_X) / 10);
+            const meters = Math.min(totalMeters, Math.max(0, Math.floor((excavator.x - START_X) / 10)));
+            document.getElementById('distanceVal').textContent = meters;
+
+            if (excavator.x >= FINISH_X && (!boss || boss.defeated)) {
+                game.won = true;
+                music.setMode('victory');
+                sound.playShieldSwap(true);
+                if (game.currentLevel < LEVELS.length && game.currentLevel >= game.unlockedLevel) {
+                    game.unlockedLevel = game.currentLevel + 1;
+                    localStorage.setItem('excavator_unlocked', String(game.unlockedLevel));
+                }
+                const completedLvl = LEVELS[game.currentLevel - 1];
+                if (game.currentLevel < LEVELS.length) {
+                    game.currentLevel++;
+                }
+                renderLevelHub();
+                document.getElementById('modalBadge').textContent = '★';
+                document.getElementById('modalTitle').textContent = `LEVEL ${String(completedLvl.id).padStart(2, '0')} COMPLETE!`;
+                document.getElementById('modalDesc').textContent =
+                    `You conquered ${completedLvl.name} and destroyed ${completedLvl.bossName}! Select your next sector below:`;
+                document.getElementById('statsBox').classList.remove('hidden');
+                document.getElementById('statTime').textContent = game.elapsedTime.toFixed(1) + 's';
+                document.getElementById('statShots').textContent = game.shotsFired;
+                document.getElementById('startBtn').textContent = completedLvl.id < LEVELS.length ? `LAUNCH LEVEL ${String(game.currentLevel).padStart(2, '0')}` : 'PLAY AGAIN';
+                document.getElementById('overlayModal').classList.remove('hidden');
+            }
+        }
+
+        function render() {
+            const lvl = LEVELS[game.currentLevel - 1] || LEVELS[0];
+            ctx.save();
+            ctx.fillStyle = lvl.sky;
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.fillStyle = lvl.hill;
+            for (let i = 0; i < 18; i++) {
+                const px = ((i * 340 - game.cameraX * 0.22) % (width + 400)) - 200;
+                const peakH = 140 + (i % 4) * 55;
+                ctx.beginPath();
+                ctx.moveTo(px, height);
+                ctx.lineTo(px + 170, height - peakH);
+                ctx.lineTo(px + 340, height);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            const shakeX = game.screenShake > 0 ? (Math.random() - 0.5) * game.screenShake : 0;
+            const shakeY = game.screenShake > 0 ? (Math.random() - 0.5) * game.screenShake : 0;
+            ctx.translate(-game.cameraX + shakeX, -game.cameraY + shakeY);
+
+            for (const p of platforms) {
+                if (p.x + p.w < game.cameraX - 100 || p.x > game.cameraX + width + 100) continue;
+                ctx.fillStyle = lvl.plat;
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(p.x, p.y, p.w, 10);
+                ctx.fillStyle = lvl.trim;
+                for (let sx = p.x + 12; sx < p.x + p.w - 20; sx += 48) {
+                    ctx.fillRect(sx, p.y + 3, 20, 4);
+                }
+            }
+
+            for (const s of spikes) {
+                if (s.x + s.w < game.cameraX - 80 || s.x > game.cameraX + width + 80) continue;
+                const count = Math.floor(s.w / 16);
+                for (let i = 0; i < count; i++) {
+                    const bx = s.x + i * 16;
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.moveTo(bx, s.y + s.h);
+                    ctx.lineTo(bx + 8, s.y);
+                    ctx.lineTo(bx + 16, s.y + s.h);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            for (const cp of checkpoints) {
+                if (cp.x < game.cameraX - 120 || cp.x > game.cameraX + width + 120) continue;
+                ctx.strokeStyle = cp.activated ? '#34d399' : '#64748b';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cp.x, cp.y);
+                ctx.lineTo(cp.x, cp.y - 68);
+                ctx.stroke();
+
+                ctx.fillStyle = cp.activated ? '#10b981' : '#475569';
+                ctx.beginPath();
+                ctx.moveTo(cp.x, cp.y - 68);
+                ctx.lineTo(cp.x + 34, cp.y - 54);
+                ctx.lineTo(cp.x, cp.y - 40);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = cp.activated ? '#6ee7b7' : '#94a3b8';
+                ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(cp.label, cp.x, cp.y - 76);
+            }
+
+            for (const pw of powerups) {
+                if (pw.collected || pw.x < game.cameraX - 80 || pw.x > game.cameraX + width + 80) continue;
+                ctx.save();
+                ctx.translate(pw.x, pw.y);
+                const pulse = Math.sin(performance.now() * 0.008) * 4;
+                ctx.fillStyle = pw.type === 'rapid' ? '#fbbf24' : (pw.type === 'laser' ? '#ef4444' : '#34d399');
+                ctx.beginPath();
+                ctx.arc(0, 0, pw.radius + pulse * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 9px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(pw.label, 0, 3);
+                ctx.restore();
+            }
+
+            const gateLocked = boss && !boss.defeated;
+            ctx.strokeStyle = gateLocked ? '#ef4444' : '#34d399';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(FINISH_X - 24, GROUND_Y - 140, 48, 140);
+            ctx.fillStyle = gateLocked ? 'rgba(239, 68, 68, 0.22)' : 'rgba(16, 185, 129, 0.25)';
+            ctx.fillRect(FINISH_X - 24, GROUND_Y - 140, 48, 140);
+            ctx.fillStyle = gateLocked ? '#fca5a5' : '#6ee7b7';
+            ctx.font = 'bold 13px "Chakra Petch", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(gateLocked ? 'DEFEAT BOSS' : 'EXTRACTION', FINISH_X, GROUND_Y - 152);
+
+            for (const en of enemies) {
+                if (en.x < game.cameraX - 100 || en.x > game.cameraX + width + 100) continue;
+                ctx.save();
+                ctx.translate(en.x, en.y);
+
+                if (en.type === 'turret') {
+                    ctx.fillStyle = '#475569';
+                    ctx.beginPath();
+                    ctx.roundRect(-22, -12, 44, 24, 6);
+                    ctx.fill();
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = '#eab308';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#eab308';
+                    ctx.beginPath();
+                    ctx.arc(Math.sign(excavator.x - en.x) * 12, -2, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (en.type === 'heavy') {
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = '#dc2626';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#dc2626';
+                    ctx.beginPath();
+                    ctx.arc(Math.sign(excavator.x - en.x) * 8, -3, 9, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (en.type === 'seeker') {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = '#34d399';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#34d399';
+                    ctx.beginPath();
+                    ctx.arc(Math.sign(excavator.x - en.x) * 6, -2, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(Math.sign(excavator.x - en.x) * 7, -2, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-20, -en.radius - 14, 40, 5);
+                ctx.fillStyle = en.type === 'turret' ? '#eab308' : (en.type === 'heavy' ? '#dc2626' : '#ef4444');
+                ctx.fillRect(-20, -en.radius - 14, 40 * (en.hp / en.maxHp), 5);
+                ctx.restore();
+            }
+
+            if (boss && !boss.defeated) {
+                ctx.save();
+                ctx.translate(boss.x, boss.y);
+
+                if (boss.state === 'laser_charge') {
+                    ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([12, 10]);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(Math.cos(boss.laserStartAng) * 2200, Math.sin(boss.laserStartAng) * 2200);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                } else if (boss.state === 'laser_sweep') {
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 14;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(Math.cos(boss.laserCurrentAng) * 2200, Math.sin(boss.laserCurrentAng) * 2200);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = 5;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(Math.cos(boss.laserCurrentAng) * 2200, Math.sin(boss.laserCurrentAng) * 2200);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : '#1e293b';
+                ctx.strokeStyle = boss.hp <= boss.maxHp * 0.5 ? '#ef4444' : '#f59e0b';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = boss.hp <= boss.maxHp * 0.5 ? '#ef4444' : '#f97316';
+                ctx.beginPath();
+                ctx.arc(Math.sign(excavator.x - boss.x) * 16, 4, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            for (const sw of bossShockwaves) {
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.moveTo(sw.x - 18, sw.y);
+                ctx.lineTo(sw.x, sw.y - 34);
+                ctx.lineTo(sw.x + 18, sw.y);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.save();
+            const ex = excavator.x;
+            const ey = excavator.y;
+
+            for (let leg = 0; leg < 2; leg++) {
+                const phase = excavator.walkPhase + leg * Math.PI;
+                const hipX = ex + (leg === 0 ? -14 : 14);
+                const hipY = ey + 10;
+                const strideX = excavator.onGround ? Math.sin(phase) * 14 : (leg === 0 ? -8 : 8);
+                const liftY = excavator.onGround ? Math.max(0, -Math.cos(phase) * 8) : 6;
+                const footX = hipX + strideX;
+                const footY = ey + 28 - liftY;
+                const kneeX = (hipX + footX) * 0.5 + excavator.facing * 9;
+                const kneeY = (hipY + footY) * 0.5 - 3;
+
+                ctx.strokeStyle = leg === 0 ? '#64748b' : '#94a3b8';
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(hipX, hipY);
+                ctx.lineTo(kneeX, kneeY);
+                ctx.lineTo(footX, footY);
+                ctx.stroke();
+
+                ctx.fillStyle = excavator.jumpBoostTimer > 0 ? '#34d399' : '#f59e0b';
+                ctx.fillRect(footX - 9, footY - 3, 18, 6);
+            }
+
+            ctx.fillStyle = excavator.jumpBoostTimer > 0 ? '#34d399' : '#f59e0b';
+            ctx.beginPath();
+            ctx.roundRect(ex - 32, ey - 20, 64, 30, 8);
+            ctx.fill();
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(ex + (excavator.facing > 0 ? 4 : -26), ey - 16, 22, 16, 4);
+            ctx.fill();
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(excavator.armShoulder.x, excavator.armShoulder.y);
+            ctx.lineTo(excavator.armElbow.x, excavator.armElbow.y);
+            ctx.lineTo(excavator.armWrist.x, excavator.armWrist.y);
+            ctx.stroke();
+
+            for (const jt of [excavator.armShoulder, excavator.armElbow, excavator.armWrist]) {
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(jt.x, jt.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            ctx.translate(excavator.armWrist.x, excavator.armWrist.y);
+            ctx.rotate(excavator.gunAngle);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(0, -7, 34 - excavator.recoilAnim * 8, 14);
+            ctx.fillStyle = excavator.jumpBoostTimer > 0 ? '#34d399' : '#fbbf24';
+            ctx.fillRect(26 - excavator.recoilAnim * 8, -9, 10, 18);
+
+            if (excavator.laserBoostTimer > 0 && excavator.firingLaserBeam) {
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 10;
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 18;
+                ctx.beginPath();
+                ctx.moveTo(34, 0);
+                ctx.lineTo(1200, 0);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(34, 0);
+                ctx.lineTo(1200, 0);
+                ctx.stroke();
+            }
+
+            if (excavator.shieldActive) {
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 6;
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 16;
+                ctx.beginPath();
+                ctx.arc(28, 0, 48, -0.95, 0.95);
+                ctx.stroke();
+            }
+            ctx.restore();
+            ctx.restore();
+
+            for (const sh of playerShells) {
+                ctx.fillStyle = sh.damage > 1 ? '#ef4444' : '#fbbf24';
+                ctx.beginPath();
+                ctx.arc(sh.x, sh.y, sh.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (const es of enemyShells) {
+                ctx.fillStyle = es.color || '#ef4444';
+                ctx.beginPath();
+                ctx.arc(es.x, es.y, es.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (const pt of particles) {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+        }
+
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+            if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                if (!keys.jumpHeld) requestJump();
+                keys.jumpHeld = true;
+            }
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleShield();
+            if (e.code === 'KeyR' && game.started) respawnAtCheckpoint();
+            if (e.code === 'KeyH') {
+                game.started = false;
+                renderLevelHub();
+                document.getElementById('overlayModal').classList.remove('hidden');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+            if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') keys.jumpHeld = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            pointer.screenX = e.clientX;
+            pointer.screenY = e.clientY;
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) excavator.firingLaserBeam = false;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0) triggerPrimaryAction();
+            if (e.button === 2) toggleShield();
+        });
+
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        document.getElementById('startBtn').addEventListener('click', () => {
+            launchLevel(game.currentLevel);
+        });
+
+        document.getElementById('hubBtn').addEventListener('click', () => {
+            game.started = false;
+            renderLevelHub();
+            document.getElementById('overlayModal').classList.remove('hidden');
+        });
+
+        document.getElementById('unlockAllBtn').addEventListener('click', () => {
+            game.unlockedLevel = LEVELS.length;
+            localStorage.setItem('excavator_unlocked', String(LEVELS.length));
+            renderLevelHub();
+        });
+
+        document.getElementById('bossTeleportBtn').addEventListener('click', () => {
+            music.start();
+            teleportToBoss();
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', () => resetFullRun());
+        document.getElementById('shieldToggleBtn').addEventListener('click', () => toggleShield());
+        document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+            sound.enabled = !sound.enabled;
+            if (sound.enabled) {
+                music.start();
+            } else {
+                music.stop();
+            }
+            e.target.textContent = sound.enabled ? 'SFX: ON' : 'SFX: OFF';
+        });
+
+        const bindHold = (id, setter) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); setter(true); });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); setter(false); });
+        };
+        bindHold('touchLeft', (v) => keys.left = v);
+        bindHold('touchRight', (v) => keys.right = v);
+
+        const touchJump = document.getElementById('touchJump');
+        if (touchJump) touchJump.addEventListener('touchstart', (e) => { e.preventDefault(); requestJump(); });
+
+        const touchShield = document.getElementById('touchShield');
+        if (touchShield) touchShield.addEventListener('touchstart', (e) => { e.preventDefault(); toggleShield(); });
+
+        const touchFire = document.getElementById('touchFire');
+        if (touchFire) touchFire.addEventListener('touchstart', (e) => { e.preventDefault(); triggerPrimaryAction(); });
+
+        window.onload = function () {
+            renderLevelHub();
+            buildCourse();
+            updateAmmoHUD();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
