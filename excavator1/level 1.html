@@ -73,10 +73,6 @@
         </div>
 
         <div class="pointer-events-auto flex flex-wrap items-center gap-2">
-            <input id="preBossMusicInput" type="file" accept="audio/*" class="hidden">
-            <button id="importMusicBtn" class="btn-secondary text-emerald-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-emerald-500/40 flex items-center gap-1.5" title="Import custom audio for the area before the boss">
-                <span id="importMusicLabel">PRE-BOSS BGM: DEFAULT</span>
-            </button>
             <button id="bossTeleportBtn" class="btn-secondary text-amber-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-amber-500/40 flex items-center gap-1.5">
                 <span>TEST: TELEPORT TO BOSS</span>
             </button>
@@ -282,62 +278,30 @@
         }
         const sound = new SoundEngine();
 
-        // Procedural Web Audio Music Engine + Custom Pre-Boss Track Support
+        // Procedural Web Audio Music Engine
         class MusicEngine {
             constructor() {
                 this.ctx = null;
                 this.playing = false;
                 this.timer = null;
                 this.step = 0;
-                this.mode = 'exploration'; // 'exploration', 'pre_boss', 'boss_p1', 'boss_p2', or 'victory'
-                this.customAudio = new Audio();
-                this.customAudio.loop = true;
-                this.customAudio.volume = 0.45;
-                this.customTrackUrl = null;
-                this.customTrackName = null;
-            }
-            setCustomPreBossTrack(file) {
-                if (!file) return;
-                if (this.customTrackUrl) {
-                    URL.revokeObjectURL(this.customTrackUrl);
-                }
-                this.customTrackUrl = URL.createObjectURL(file);
-                this.customTrackName = file.name;
-                this.customAudio.src = this.customTrackUrl;
-                this.customAudio.load();
-                if (this.playing && this.mode === 'pre_boss' && sound.enabled) {
-                    this.customAudio.play().catch(() => {});
-                }
-            }
-            syncCustomAudioPlayback() {
-                const shouldPlayCustom = this.playing && sound.enabled && this.mode === 'pre_boss' && Boolean(this.customTrackUrl);
-                if (shouldPlayCustom) {
-                    if (this.customAudio.paused) {
-                        this.customAudio.play().catch(() => {});
-                    }
-                } else if (!this.customAudio.paused) {
-                    this.customAudio.pause();
-                }
+                this.mode = 'exploration'; // 'exploration', 'pre_boss', 'boss_p1', 'boss_p2', 'victory'
             }
             start() {
-                if (this.playing) {
-                    this.syncCustomAudioPlayback();
-                    return;
-                }
+                if (this.playing) return;
                 sound.init();
                 this.ctx = sound.ctx;
                 if (!this.ctx) return;
                 this.playing = true;
                 this.step = 0;
-                this.syncCustomAudioPlayback();
 
                 const playStep = () => {
                     if (!this.playing || !this.ctx) return;
                     this.tick();
                     let interval = 210;
-                    if (this.mode === 'boss_p2') interval = 140;
+                    if (this.mode === 'pre_boss') interval = 175;
                     else if (this.mode === 'boss_p1') interval = 180;
-                    else if (this.mode === 'pre_boss') interval = 175;
+                    else if (this.mode === 'boss_p2') interval = 140;
                     else if (this.mode === 'victory') interval = 220;
                     this.timer = setTimeout(playStep, interval);
                 };
@@ -346,23 +310,13 @@
             stop() {
                 this.playing = false;
                 if (this.timer) clearTimeout(this.timer);
-                if (!this.customAudio.paused) {
-                    this.customAudio.pause();
-                }
             }
             setMode(newMode) {
-                const changed = this.mode !== newMode;
                 this.mode = newMode;
                 if (newMode === 'victory') this.step = 0;
-                if (changed) {
-                    this.syncCustomAudioPlayback();
-                }
             }
             tick() {
                 if (!this.ctx || this.ctx.state !== 'running') return;
-                // Mute synthesized notes during pre_boss when a custom imported track is active
-                if (this.mode === 'pre_boss' && this.customTrackUrl) return;
-
                 const now = this.ctx.currentTime;
 
                 const explorationBass = [
@@ -378,16 +332,16 @@
                     123.47, 110.00, 98.00, 87.31
                 ];
                 const bossP1Bass = [
-                    82.41, 82.41, 98.00, 110.00,
-                    73.42, 82.41, 92.50, 98.00,
-                    65.41, 73.42, 82.41, 92.50,
-                    110.00, 98.00, 82.41, 73.42
+                    73.42, 73.42, 87.31, 73.42,
+                    98.00, 98.00, 82.41, 87.31,
+                    73.42, 73.42, 110.00, 98.00,
+                    87.31, 82.41, 73.42, 65.41
                 ];
                 const bossP2Bass = [
-                    73.42, 73.42, 87.31, 98.00,
-                    65.41, 73.42, 82.41, 87.31,
-                    55.00, 65.41, 73.42, 87.31,
-                    98.00, 87.31, 73.42, 65.41
+                    110.00, 110.00, 130.81, 146.83,
+                    164.81, 146.83, 130.81, 110.00,
+                    98.00, 98.00, 123.47, 146.83,
+                    164.81, 196.00, 164.81, 130.81
                 ];
                 const victoryBass = [
                     196.00, 246.94, 293.66, 392.00,
@@ -406,21 +360,25 @@
 
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-                osc.type = (this.mode === 'victory') ? 'sawtooth' : ((this.mode === 'boss_p2') ? 'sawtooth' : (this.mode === 'boss_p1' || this.mode === 'pre_boss' ? 'square' : 'triangle'));
+                osc.type = (this.mode === 'victory' || this.mode === 'boss_p1' || this.mode === 'boss_p2')
+                    ? 'sawtooth'
+                    : (this.mode === 'pre_boss' ? 'square' : 'triangle');
                 osc.frequency.setValueAtTime(freq, now);
 
-                gain.gain.setValueAtTime(this.mode === 'victory' ? 0.22 : 0.14, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + (this.mode === 'victory' ? 0.32 : 0.19));
+                const isBoss = this.mode === 'boss_p1' || this.mode === 'boss_p2';
+                const noteDuration = this.mode === 'victory' ? 0.32 : (this.mode === 'boss_p2' ? 0.15 : 0.19);
+                gain.gain.setValueAtTime(this.mode === 'victory' ? 0.22 : (isBoss ? 0.16 : 0.14), now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + noteDuration);
 
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start(now);
-                osc.stop(now + (this.mode === 'victory' ? 0.34 : 0.2));
+                osc.stop(now + noteDuration + 0.02);
 
                 const explorationLead = [220.00, 261.63, 329.63, 392.00, 440.00, 392.00, 329.63, 261.63];
                 const preBossLead = [293.66, 349.23, 440.00, 466.16, 440.00, 349.23, 329.63, 293.66];
-                const bossP1Lead = [329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00];
-                const bossP2Lead = [440.00, 523.25, 659.25, 783.99, 880.00, 783.99, 659.25, 523.25];
+                const bossP1Lead = [293.66, 349.23, 440.00, 392.00, 349.23, 329.63, 293.66, 220.00];
+                const bossP2Lead = [440.00, 523.25, 587.33, 659.25, 587.33, 523.25, 440.00, 392.00];
                 const victoryLead = [392.00, 493.88, 587.33, 783.99, 659.25, 783.99, 987.77, 1174.66];
 
                 let leadNotes = explorationLead;
@@ -433,16 +391,17 @@
 
                 const leadOsc = this.ctx.createOscillator();
                 const leadGain = this.ctx.createGain();
-                leadOsc.type = this.mode === 'victory' ? 'triangle' : (this.mode === 'boss_p2' ? 'sawtooth' : 'square');
+                leadOsc.type = this.mode === 'victory' ? 'triangle' : 'square';
                 leadOsc.frequency.setValueAtTime(leadFreq, now);
 
-                leadGain.gain.setValueAtTime(this.mode === 'victory' ? 0.18 : (this.mode === 'boss_p2' ? 0.08 : 0.05), now);
-                leadGain.gain.exponentialRampToValueAtTime(0.001, now + (this.mode === 'victory' ? 0.28 : 0.14));
+                const leadDuration = this.mode === 'victory' ? 0.28 : (this.mode === 'boss_p2' ? 0.11 : 0.14);
+                leadGain.gain.setValueAtTime(this.mode === 'victory' ? 0.18 : (this.mode === 'boss_p2' ? 0.07 : 0.05), now);
+                leadGain.gain.exponentialRampToValueAtTime(0.001, now + leadDuration);
 
                 leadOsc.connect(leadGain);
                 leadGain.connect(this.ctx.destination);
                 leadOsc.start(now);
-                leadOsc.stop(now + (this.mode === 'victory' ? 0.3 : 0.15));
+                leadOsc.stop(now + leadDuration + 0.01);
 
                 this.step++;
             }
@@ -468,7 +427,7 @@
             respawnX: START_X,
             respawnY: GROUND_Y - 120,
             bossLives: 3,
-            bossPowerupTimer: 0
+            bossPowerupTimer: 8.0
         };
 
         // Player Excavator State
@@ -1033,11 +992,7 @@
             if (boss && boss.defeated) {
                 music.setMode('victory');
             } else if (boss && boss.active) {
-                if (boss.hp <= boss.maxHp * 0.5) {
-                    music.setMode('boss_p2');
-                } else {
-                    music.setMode('boss_p1');
-                }
+                music.setMode(boss.hp <= boss.maxHp * 0.5 ? 'boss_p2' : 'boss_p1');
             } else if (excavator.x >= PRE_BOSS_START_X) {
                 music.setMode('pre_boss');
             } else {
@@ -2063,24 +2018,6 @@
         });
 
         canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
-        const preBossMusicInput = document.getElementById('preBossMusicInput');
-        const importMusicBtn = document.getElementById('importMusicBtn');
-        const importMusicLabel = document.getElementById('importMusicLabel');
-
-        importMusicBtn.addEventListener('click', () => {
-            preBossMusicInput.click();
-        });
-
-        preBossMusicInput.addEventListener('change', (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            sound.init();
-            music.setCustomPreBossTrack(file);
-            const shortName = file.name.length > 18 ? file.name.slice(0, 15) + '...' : file.name;
-            importMusicLabel.textContent = `PRE-BOSS BGM: ${shortName}`;
-            e.target.value = '';
-        });
 
         document.getElementById('startBtn').addEventListener('click', () => {
             sound.init();

@@ -1,0 +1,2627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Excavator Walker - Level 03: Smelter Foundry</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #110907;
+            color: #f8fafc;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-display {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .btn-industrial {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 0 #78350f, 0 8px 20px rgba(245, 158, 11, 0.35);
+        }
+        .btn-industrial:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #78350f, 0 4px 10px rgba(245, 158, 11, 0.25);
+        }
+        .btn-secondary {
+            background: linear-gradient(180deg, #291d18 0%, #17100d 100%);
+            box-shadow: 0 3px 0 #090605;
+        }
+        .btn-secondary:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #090605;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden relative flex flex-col">
+
+    <!-- Top Telemetry HUD -->
+    <header class="fixed top-0 left-0 right-0 z-20 pointer-events-none p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="pointer-events-auto bg-[#170f0c]/90 backdrop-blur-md border border-amber-700/50 rounded-2xl px-3.5 py-2 shadow-xl flex items-center gap-3 sm:gap-4">
+            <div class="flex items-center gap-2">
+                <div class="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></div>
+                <span class="font-display font-bold text-amber-400 tracking-wider text-sm">LVL 03 // SMELTER FOUNDRY</span>
+            </div>
+            <div class="h-6 w-px bg-amber-800/50"></div>
+            <div class="flex flex-col">
+                <span class="text-[10px] uppercase tracking-wider text-amber-300/70 font-semibold">Distance</span>
+                <div class="flex items-baseline gap-1">
+                    <span id="distanceVal" class="font-display font-bold text-lg text-white">0</span>
+                    <span class="text-xs text-amber-300/70">/ <span id="goalVal">1632</span>m</span>
+                </div>
+            </div>
+            <div class="h-6 w-px bg-amber-800/50 hidden sm:block"></div>
+            <div class="hidden sm:flex flex-col">
+                <span class="text-[10px] uppercase tracking-wider text-amber-300/70 font-semibold">Active Boost</span>
+                <div id="ammoPips" class="flex items-center gap-1 mt-0.5"></div>
+            </div>
+            <div class="h-6 w-px bg-amber-800/50"></div>
+            <div class="flex flex-col">
+                <span class="text-[10px] uppercase tracking-wider text-amber-300/70 font-semibold">System</span>
+                <span id="modeVal" class="font-display font-bold text-xs text-amber-400">CANNON ACTIVE</span>
+            </div>
+        </div>
+
+        <div class="pointer-events-auto flex items-center gap-2">
+            <button id="bossTeleportBtn" class="btn-secondary text-amber-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-amber-500/40 flex items-center gap-1.5">
+                <span>TEST: TELEPORT TO CORE</span>
+            </button>
+            <button id="flyToggleBtn" class="btn-secondary text-emerald-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-emerald-500/40 flex items-center gap-1.5">
+                <span>TEST: FLY [F]</span>
+            </button>
+            <button id="shieldToggleBtn" class="btn-secondary text-cyan-300 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-cyan-500/40 flex items-center gap-1.5">
+                <span>SHIELD [SHIFT]</span>
+            </button>
+            <button id="soundToggleBtn" class="btn-secondary text-slate-200 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-amber-800/50">
+                SFX: ON
+            </button>
+            <button id="resetBtn" class="btn-secondary text-slate-200 font-display font-bold text-xs px-3 py-2.5 rounded-xl border border-amber-800/50">
+                RESET [R]
+            </button>
+        </div>
+    </header>
+
+    <!-- Boss Health Bar HUD -->
+    <div id="bossHud" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-lg bg-[#120a07]/95 backdrop-blur-md border-2 border-amber-500/70 rounded-2xl p-3 shadow-2xl pointer-events-none">
+        <div class="flex items-center justify-between mb-1.5">
+            <span class="font-display font-bold text-xs sm:text-sm tracking-wider text-amber-400 uppercase">BOSS: VULCAN FORGE CORE</span>
+            <span id="bossPhaseText" class="font-display font-bold text-[11px] text-amber-300">PHASE 1 // IGNITION</span>
+        </div>
+        <div class="w-full h-3 bg-black/70 rounded-full overflow-hidden border border-amber-900/60">
+            <div id="bossHpBar" class="h-full bg-gradient-to-r from-red-600 via-orange-500 to-yellow-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+    </div>
+
+    <!-- Mobile Touch Action Controls -->
+    <div class="fixed bottom-4 left-4 right-4 z-20 flex md:hidden justify-between items-center pointer-events-none">
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="touchLeft" class="btn-secondary w-14 h-14 rounded-2xl border border-amber-800/60 font-display font-bold text-lg text-white">◀</button>
+            <button id="touchRight" class="btn-secondary w-14 h-14 rounded-2xl border border-amber-800/60 font-display font-bold text-lg text-white">▶</button>
+            <button id="touchJump" class="btn-secondary px-4 h-14 rounded-2xl border border-amber-500/50 font-display font-bold text-xs text-amber-300">JUMP</button>
+        </div>
+        <div class="flex gap-2 pointer-events-auto">
+            <button id="touchShield" class="btn-secondary px-4 h-14 rounded-2xl border border-cyan-500/50 font-display font-bold text-xs text-cyan-300">SHIELD</button>
+            <button id="touchFire" class="btn-industrial px-5 h-14 rounded-2xl font-display font-bold text-sm text-slate-950">FIRE</button>
+        </div>
+    </div>
+
+    <main class="flex-1 w-full h-full relative">
+        <canvas id="gameCanvas"></canvas>
+    </main>
+
+    <!-- Start / Victory Modal -->
+    <div id="overlayModal" class="fixed inset-0 bg-[#0d0604]/90 backdrop-blur-md flex items-center justify-center p-4 z-30">
+        <div class="bg-[#1a100c] border-2 border-amber-700/60 rounded-3xl max-w-md w-full p-7 sm:p-8 text-center shadow-2xl">
+            <div id="modalBadge" class="w-16 h-16 bg-amber-500/20 border border-amber-500/40 rounded-2xl mx-auto flex items-center justify-center mb-4 text-amber-400 font-display font-bold text-2xl shadow-lg">
+                03
+            </div>
+            <h1 id="modalTitle" class="font-display text-3xl font-bold text-white mb-2">SMELTER FOUNDRY</h1>
+            <p id="modalDesc" class="text-amber-200/80 text-sm mb-6 leading-relaxed">
+                Ride <strong class="text-cyan-300">Steam Vents</strong>, dodge or hop <strong class="text-amber-400">Hydraulic Smashers</strong>, collect <strong class="text-amber-400">Tri-Barrel</strong> & <strong class="text-emerald-400">Thermal Surge</strong> upgrades, and dismantle the 3-phase <strong class="text-orange-400">Vulcan Forge Core</strong>!
+            </p>
+            <div id="statsBox" class="hidden bg-black/50 border border-amber-900/40 rounded-2xl p-4 mb-6 grid grid-cols-2 gap-3 text-left">
+                <div>
+                    <div class="text-[10px] uppercase text-amber-300/70 font-semibold">Run Time</div>
+                    <div id="statTime" class="font-display font-bold text-lg text-amber-400">0.0s</div>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase text-amber-300/70 font-semibold">Shots Fired</div>
+                    <div id="statShots" class="font-display font-bold text-lg text-cyan-400">0</div>
+                </div>
+            </div>
+            <button id="startBtn" class="btn-industrial w-full py-4 rounded-2xl font-display font-bold text-slate-950 text-lg uppercase tracking-wider">
+                ENTER THE FOUNDRY
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playCannonBlast() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(165, now);
+                osc.frequency.exponentialRampToValueAtTime(34, now + 0.26);
+                gain.gain.setValueAtTime(0.26, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.29);
+            }
+            playShieldSwap(active) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(active ? 320 : 520, now);
+                osc.frequency.exponentialRampToValueAtTime(active ? 680 : 230, now + 0.14);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+            playShieldBlock() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(840, now);
+                osc.frequency.exponentialRampToValueAtTime(410, now + 0.18);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+            playSteamBoost() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.exponentialRampToValueAtTime(620, now + 0.22);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+            playLegJump() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(155, now);
+                osc.frequency.exponentialRampToValueAtTime(370, now + 0.14);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+            playExplosion() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(95, now);
+                osc.frequency.exponentialRampToValueAtTime(22, now + 0.36);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.37);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+        const sound = new SoundEngine();
+
+        class MusicEngine {
+            constructor() {
+                this.ctx = null;
+                this.playing = false;
+                this.timer = null;
+                this.step = 0;
+                this.mode = 'exploration';
+            }
+            start() {
+                if (this.playing) return;
+                sound.init();
+                this.ctx = sound.ctx;
+                if (!this.ctx) return;
+                this.playing = true;
+                this.step = 0;
+
+                const playStep = () => {
+                    if (!this.playing || !this.ctx) return;
+                    this.tick();
+                    let interval = 190;
+                    if (this.mode === 'boss_p3') interval = 120;
+                    else if (this.mode === 'boss_p2') interval = 140;
+                    else if (this.mode === 'boss_p1') interval = 160;
+                    else if (this.mode === 'victory') interval = 210;
+                    this.timer = setTimeout(playStep, interval);
+                };
+                playStep();
+            }
+            stop() {
+                this.playing = false;
+                if (this.timer) clearTimeout(this.timer);
+            }
+            setMode(newMode) {
+                if (this.mode !== newMode) {
+                    this.mode = newMode;
+                    this.step = 0;
+                }
+            }
+            tick() {
+                if (!this.ctx || this.ctx.state !== 'running') return;
+                const now = this.ctx.currentTime;
+
+                const foundryBass = [
+                    87.31, 87.31, 103.83, 116.54,
+                    87.31, 130.81, 116.54, 103.83,
+                    77.78, 77.78, 92.50, 103.83,
+                    116.54, 103.83, 92.50, 77.78
+                ];
+                const bossP1 = [
+                    82.41, 82.41, 98.00, 110.00,
+                    82.41, 123.47, 110.00, 98.00,
+                    73.42, 73.42, 87.31, 98.00,
+                    73.42, 110.00, 98.00, 87.31
+                ];
+                const bossP2 = [
+                    73.42, 73.42, 87.31, 103.83,
+                    73.42, 110.00, 98.00, 87.31,
+                    65.41, 77.78, 87.31, 98.00,
+                    110.00, 98.00, 87.31, 73.42
+                ];
+                const bossP3 = [
+                    65.41, 98.00, 65.41, 103.83,
+                    65.41, 116.54, 98.00, 77.78,
+                    58.27, 87.31, 58.27, 92.50,
+                    110.00, 98.00, 82.41, 65.41
+                ];
+                const victoryBass = [
+                    196.00, 246.94, 293.66, 392.00,
+                    220.00, 277.18, 329.63, 440.00,
+                    261.63, 329.63, 392.00, 523.25,
+                    392.00, 493.88, 587.33, 783.99
+                ];
+
+                let notes = foundryBass;
+                if (this.mode === 'boss_p3') notes = bossP3;
+                else if (this.mode === 'boss_p2') notes = bossP2;
+                else if (this.mode === 'boss_p1') notes = bossP1;
+                else if (this.mode === 'victory') notes = victoryBass;
+
+                const freq = notes[this.step % notes.length];
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = (this.mode === 'exploration') ? 'triangle' : 'sawtooth';
+                gain.gain.setValueAtTime(this.mode === 'victory' ? 0.22 : 0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.frequency.setValueAtTime(freq, now);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.19);
+
+                this.step++;
+            }
+        }
+        const music = new MusicEngine();
+
+        const GRAVITY = 940;
+        const GROUND_Y = 620;
+        const START_X = 180;
+        const FINISH_X = 16500;
+        const BOSS_MAX_LIVES = 7;
+
+        const game = {
+            started: false,
+            won: false,
+            elapsedTime: 0,
+            shotsFired: 0,
+            screenShake: 0,
+            cameraX: 0,
+            cameraY: 0,
+            respawnX: START_X,
+            respawnY: GROUND_Y - 120,
+            bossLives: BOSS_MAX_LIVES,
+            bossPowerupTimer: 8.5
+        };
+
+        const excavator = {
+            x: START_X,
+            y: GROUND_Y - 120,
+            vx: 0,
+            vy: 0,
+            flyMode: false,
+            width: 74,
+            height: 44,
+            onGround: false,
+            coyoteTimer: 0,
+            jumpBufferTimer: 0,
+            walkPhase: 0,
+            facing: 1,
+            aimX: 400,
+            aimY: 400,
+            gunAngle: 0,
+            shieldActive: false,
+            shieldHopCooldown: 0,
+            shieldRadiusBoostTimer: 0,
+            aegisPulseTimer: 0,
+            dualCannonTimer: 0,
+            triBarrelTimer: 0,
+            shells: 999,
+            maxShells: 999,
+            reloadTimer: 0,
+            recoilAnim: 0,
+            rapidFireTimer: 0,
+            laserBoostTimer: 0,
+            jumpBoostTimer: 0,
+            speedBoostTimer: 0,
+            firingLaserBeam: false,
+            armShoulder: { x: 0, y: 0 },
+            armElbow: { x: 0, y: 0 },
+            armWrist: { x: 0, y: 0 },
+            muzzle: { x: 0, y: 0 }
+        };
+
+        const keys = { left: false, right: false, up: false, down: false, jumpHeld: false };
+        const pointer = { screenX: width * 0.65, screenY: height * 0.45 };
+
+        let platforms = [];
+        let movingPlatforms = [];
+        let steamVents = [];
+        let crushers = [];
+        let slagPits = [];
+        let checkpoints = [];
+        let spikes = [];
+        let enemies = [];
+        let powerups = [];
+        let playerShells = [];
+        let enemyShells = [];
+        let particles = [];
+        let novaWaves = [];
+        let boss = null;
+        let bossShockwaves = [];
+        let magmaGeysers = [];
+
+        function getCrusherColumnRect(cr) {
+            const colW = cr.w + 8;
+            const colX = cr.x + cr.w * 0.5 - colW * 0.5;
+            const colTopY = -600;
+            const colBottomY = cr.currentY + 2;
+            return {
+                x: colX,
+                y: colTopY,
+                w: colW,
+                h: Math.max(20, colBottomY - colTopY)
+            };
+        }
+
+        function buildCourse() {
+            platforms = [
+                { x: -300, y: GROUND_Y, w: 1200, h: 340, type: 'ground' },
+                { x: 1060, y: GROUND_Y - 55, w: 490, h: 395, type: 'foundry' },
+                { x: 1560, y: GROUND_Y - 115, w: 380, h: 455, type: 'foundry' },
+                { x: 2080, y: GROUND_Y - 170, w: 400, h: 510, type: 'foundry' },
+                { x: 2620, y: GROUND_Y - 90, w: 360, h: 430, type: 'foundry' },
+                { x: 3100, y: GROUND_Y, w: 840, h: 340, type: 'ground' },
+
+                { x: 4060, y: GROUND_Y - 50, w: 290, h: 28, type: 'catwalk' },
+                { x: 4780, y: GROUND_Y - 135, w: 320, h: 28, type: 'catwalk' },
+                { x: 5540, y: GROUND_Y - 215, w: 340, h: 28, type: 'catwalk' },
+                { x: 6320, y: GROUND_Y, w: 880, h: 340, type: 'ground' },
+
+                { x: 7340, y: GROUND_Y - 65, w: 380, h: 405, type: 'foundry' },
+                { x: 7860, y: GROUND_Y - 135, w: 420, h: 475, type: 'foundry' },
+                { x: 8420, y: GROUND_Y - 65, w: 400, h: 405, type: 'foundry' },
+                { x: 8960, y: GROUND_Y, w: 920, h: 340, type: 'ground' },
+
+                { x: 10020, y: GROUND_Y - 75, w: 300, h: 28, type: 'catwalk' },
+                { x: 10860, y: GROUND_Y - 175, w: 320, h: 28, type: 'catwalk' },
+                { x: 11740, y: GROUND_Y - 250, w: 340, h: 28, type: 'catwalk' },
+                { x: 12240, y: GROUND_Y, w: 960, h: 340, type: 'ground' },
+
+                { x: 13300, y: GROUND_Y, w: 3800, h: 340, type: 'ground' },
+                { x: 13680, y: GROUND_Y - 130, w: 280, h: 24, type: 'catwalk' },
+                { x: 14450, y: GROUND_Y - 205, w: 320, h: 24, type: 'catwalk' },
+                { x: 15240, y: GROUND_Y - 205, w: 320, h: 24, type: 'catwalk' },
+                { x: 16020, y: GROUND_Y - 130, w: 280, h: 24, type: 'catwalk' }
+            ];
+
+            movingPlatforms = [
+                { x: 4320, y: GROUND_Y - 95, w: 240, h: 24, minX: 4300, maxX: 4650, vx: 125 },
+                { x: 5100, y: GROUND_Y - 175, w: 240, h: 24, minX: 5080, maxX: 5440, vx: -135 },
+                { x: 5900, y: GROUND_Y - 110, w: 240, h: 24, minX: 5880, maxX: 6220, vx: 130 },
+                { x: 10360, y: GROUND_Y - 125, w: 260, h: 24, minX: 10340, maxX: 10780, vx: 145 },
+                { x: 11240, y: GROUND_Y - 215, w: 260, h: 24, minX: 11220, maxX: 11660, vx: -155 }
+            ];
+
+            steamVents = [
+                { x: 1465, y: GROUND_Y - 55, w: 66, h: 280, boostVy: -670, timer: 0.4, activeDuration: 1.5, idleDuration: 1.8, active: true },
+                { x: 3680, y: GROUND_Y, w: 70, h: 300, boostVy: -700, timer: 1.4, activeDuration: 1.6, idleDuration: 1.7, active: false },
+                { x: 7020, y: GROUND_Y, w: 70, h: 310, boostVy: -710, timer: 0.2, activeDuration: 1.5, idleDuration: 1.8, active: true },
+                { x: 9690, y: GROUND_Y, w: 70, h: 310, boostVy: -710, timer: 1.9, activeDuration: 1.6, idleDuration: 1.7, active: false },
+                { x: 14120, y: GROUND_Y, w: 68, h: 295, boostVy: -690, timer: 0.7, activeDuration: 1.5, idleDuration: 1.8, active: true },
+                { x: 15840, y: GROUND_Y, w: 68, h: 295, boostVy: -690, timer: 1.2, activeDuration: 1.5, idleDuration: 1.8, active: false }
+            ];
+
+            crushers = [
+                { x: 2180, baseY: GROUND_Y - 285, currentY: GROUND_Y - 285, w: 104, h: 64, targetDrop: 66, timer: 0.6, period: 3.1, state: 'idle' },
+                { x: 7460, baseY: GROUND_Y - 200, currentY: GROUND_Y - 200, w: 112, h: 66, targetDrop: 72, timer: 1.3, period: 2.9, state: 'idle' },
+                { x: 7980, baseY: GROUND_Y - 270, currentY: GROUND_Y - 270, w: 116, h: 66, targetDrop: 72, timer: 0.3, period: 2.8, state: 'idle' },
+                { x: 8520, baseY: GROUND_Y - 200, currentY: GROUND_Y - 200, w: 112, h: 66, targetDrop: 72, timer: 1.8, period: 2.9, state: 'idle' }
+            ];
+
+            slagPits = [
+                { x: 3940, y: GROUND_Y + 12, w: 2380, h: 520 },
+                { x: 9880, y: GROUND_Y + 12, w: 2360, h: 520 }
+            ];
+
+            checkpoints = [
+                { x: 3200, y: GROUND_Y, label: 'CP 1 // INGOT BAY', activated: false },
+                { x: 6440, y: GROUND_Y, label: 'CP 2 // SLAG VATS', activated: false },
+                { x: 9060, y: GROUND_Y, label: 'CP 3 // PRESS HALL', activated: false },
+                { x: 12340, y: GROUND_Y, label: 'CP 4 // CORE GATE', activated: false },
+                { x: 13400, y: GROUND_Y, label: 'VULCAN ARENA', activated: false }
+            ];
+
+            spikes = [
+                { x: 680, y: GROUND_Y - 22, w: 96, h: 22 },
+                { x: 2720, y: GROUND_Y - 112, w: 96, h: 22 },
+                { x: 3440, y: GROUND_Y - 22, w: 112, h: 22 },
+                { x: 6680, y: GROUND_Y - 22, w: 112, h: 22 },
+                { x: 9340, y: GROUND_Y - 22, w: 112, h: 22 },
+                { x: 12680, y: GROUND_Y - 22, w: 128, h: 22 }
+            ];
+
+            enemies = [
+                { x: 1220, y: GROUND_Y - 110, vx: 65, patrolMin: 1120, patrolMax: 1350, hp: 4, maxHp: 4, radius: 24, shootTimer: 1.1, type: 'cinder_skimmer' },
+                { x: 1820, y: GROUND_Y - 140, vx: 0, patrolMin: 1820, patrolMax: 1820, hp: 6, maxHp: 6, radius: 26, shootTimer: 1.2, type: 'furnace_turret' },
+                { x: 2410, y: GROUND_Y - 195, vx: -65, patrolMin: 2320, patrolMax: 2450, hp: 6, maxHp: 6, radius: 26, shootTimer: 1.3, type: 'slag_spitter' },
+                { x: 3620, y: GROUND_Y - 56, vx: 65, patrolMin: 3560, patrolMax: 3760, hp: 8, maxHp: 8, radius: 30, shootTimer: 1.35, type: 'forge_sentinel' },
+
+                { x: 4920, y: GROUND_Y - 190, vx: 75, patrolMin: 4820, patrolMax: 5040, hp: 5, maxHp: 5, radius: 24, shootTimer: 0.9, type: 'cinder_skimmer' },
+                { x: 5700, y: GROUND_Y - 240, vx: 0, patrolMin: 5700, patrolMax: 5700, hp: 8, maxHp: 8, radius: 27, shootTimer: 1.0, type: 'furnace_turret' },
+                { x: 6540, y: GROUND_Y - 58, vx: -75, patrolMin: 6460, patrolMax: 6640, hp: 7, maxHp: 7, radius: 28, shootTimer: 1.1, type: 'slag_spitter' },
+
+                { x: 7620, y: GROUND_Y - 120, vx: 80, patrolMin: 7500, patrolMax: 7700, hp: 6, maxHp: 6, radius: 25, shootTimer: 0.8, type: 'cinder_skimmer' },
+                { x: 8200, y: GROUND_Y - 190, vx: -80, patrolMin: 8080, patrolMax: 8250, hp: 10, maxHp: 10, radius: 32, shootTimer: 1.1, type: 'forge_sentinel' },
+                { x: 9220, y: GROUND_Y - 58, vx: 75, patrolMin: 9120, patrolMax: 9300, hp: 8, maxHp: 8, radius: 28, shootTimer: 1.0, type: 'slag_spitter' },
+
+                { x: 10160, y: GROUND_Y - 100, vx: 0, patrolMin: 10160, patrolMax: 10160, hp: 8, maxHp: 8, radius: 27, shootTimer: 0.8, type: 'furnace_turret' },
+                { x: 11020, y: GROUND_Y - 230, vx: 85, patrolMin: 10900, patrolMax: 11140, hp: 6, maxHp: 6, radius: 25, shootTimer: 0.7, type: 'cinder_skimmer' },
+                { x: 11900, y: GROUND_Y - 305, vx: -85, patrolMin: 11780, patrolMax: 12020, hp: 11, maxHp: 11, radius: 33, shootTimer: 1.0, type: 'forge_sentinel' },
+                { x: 12540, y: GROUND_Y - 60, vx: 80, patrolMin: 12440, patrolMax: 12640, hp: 11, maxHp: 11, radius: 33, shootTimer: 1.0, type: 'forge_sentinel' }
+            ];
+
+            powerups = [
+                { x: 1620, y: GROUND_Y - 180, type: 'tri_barrel', collected: false, radius: 22, label: 'TRI-BARREL' },
+                { x: 2660, y: GROUND_Y - 160, type: 'thermal_surge', collected: false, radius: 22, label: 'THERMAL SURGE' },
+                { x: 4160, y: GROUND_Y - 115, type: 'aegis_nova', collected: false, radius: 22, label: 'AEGIS NOVA' },
+                { x: 5600, y: GROUND_Y - 280, type: 'laser', collected: false, radius: 22, label: 'LASER BEAM' },
+                { x: 6880, y: GROUND_Y - 85, type: 'jump', collected: false, radius: 22, label: 'HIGH JUMP' },
+                { x: 7900, y: GROUND_Y - 200, type: 'tri_barrel', collected: false, radius: 22, label: 'TRI-BARREL' },
+                { x: 9520, y: GROUND_Y - 85, type: 'thermal_surge', collected: false, radius: 22, label: 'THERMAL SURGE' },
+                { x: 10940, y: GROUND_Y - 240, type: 'dual_cannon', collected: false, radius: 22, label: 'DUAL ARM' },
+                { x: 12880, y: GROUND_Y - 85, type: 'aegis_nova', collected: false, radius: 22, label: 'AEGIS NOVA' },
+                { x: 13820, y: GROUND_Y - 170, type: 'tri_barrel', collected: false, radius: 22, label: 'TRI-BARREL' },
+                { x: 14610, y: GROUND_Y - 245, type: 'aegis_nova', collected: false, radius: 22, label: 'AEGIS NOVA' },
+                { x: 15400, y: GROUND_Y - 245, type: 'laser', collected: false, radius: 22, label: 'LASER BEAM' },
+                { x: 16160, y: GROUND_Y - 170, type: 'thermal_surge', collected: false, radius: 22, label: 'THERMAL SURGE' }
+            ];
+
+            boss = {
+                x: 15000,
+                y: GROUND_Y - 180,
+                vx: 0,
+                vy: 0,
+                radius: 76,
+                hp: 90,
+                maxHp: 90,
+                active: false,
+                defeated: false,
+                phase: 1,
+                state: 'idle',
+                stateTimer: 1.7,
+                lastMove: '',
+                hoverPhase: 0,
+                coreSpin: 0,
+                hitFlash: 0,
+                laserStartAng: 0,
+                laserEndAng: 0,
+                laserCurrentAng: 0,
+                dashTargetX: 15000,
+                dashTargetY: GROUND_Y - 160,
+                slamTargetX: 15000,
+                burstShotsLeft: 0,
+                burstCooldown: 0,
+                spiralAngle: 0,
+                arenaMinX: 13340,
+                arenaMaxX: 16980
+            };
+
+            game.bossLives = BOSS_MAX_LIVES;
+            game.bossPowerupTimer = 8.5;
+            bossShockwaves = [];
+            magmaGeysers = [];
+            novaWaves = [];
+            const bossHud = document.getElementById('bossHud');
+            if (bossHud) bossHud.classList.add('hidden');
+        }
+
+        function emitAegisNovaPulse() {
+            const maxRadius = 320;
+            novaWaves.push({
+                x: excavator.x,
+                y: excavator.y,
+                radius: 26,
+                maxRadius,
+                life: 0.45,
+                maxLife: 0.45
+            });
+            game.screenShake = Math.max(game.screenShake, 8);
+            sound.playShieldBlock();
+            spawnParticles(excavator.x, excavator.y, '#22d3ee', 26, 300, 0.55);
+
+            for (let i = enemyShells.length - 1; i >= 0; i--) {
+                const es = enemyShells[i];
+                if (Math.hypot(es.x - excavator.x, es.y - excavator.y) <= maxRadius) {
+                    spawnParticles(es.x, es.y, '#22d3ee', 8, 180, 0.35);
+                    enemyShells.splice(i, 1);
+                }
+            }
+        }
+
+        function triggerAegisNova() {
+            excavator.shieldRadiusBoostTimer = 20.0;
+            excavator.aegisPulseTimer = 5.0;
+            toggleShield(true);
+            emitAegisNovaPulse();
+        }
+
+        function updateBossHUD() {
+            const hud = document.getElementById('bossHud');
+            if (!hud || !boss) return;
+            if (boss.active && !boss.defeated) {
+                hud.classList.remove('hidden');
+                const pct = Math.max(0, (boss.hp / boss.maxHp) * 100);
+                document.getElementById('bossHpBar').style.width = pct + '%';
+                const phaseEl = document.getElementById('bossPhaseText');
+                if (boss.phase === 3) {
+                    phaseEl.textContent = `PHASE 3 // MELTDOWN OVERDRIVE (${Math.ceil(boss.hp)} HP • LIVES: ${game.bossLives})`;
+                    phaseEl.className = 'font-display font-bold text-[11px] text-red-400 animate-pulse';
+                } else if (boss.phase === 2) {
+                    phaseEl.textContent = `PHASE 2 // CRUCIBLE SURGE (${Math.ceil(boss.hp)} HP • LIVES: ${game.bossLives})`;
+                    phaseEl.className = 'font-display font-bold text-[11px] text-orange-400';
+                } else {
+                    phaseEl.textContent = `PHASE 1 // IGNITION (${Math.ceil(boss.hp)} HP • LIVES: ${game.bossLives})`;
+                    phaseEl.className = 'font-display font-bold text-[11px] text-amber-300';
+                }
+            } else {
+                hud.classList.add('hidden');
+            }
+        }
+
+        function spawnParticles(x, y, color, count, speed = 220, life = 0.55) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = (0.25 + Math.random() * 0.75) * speed;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 40,
+                    size: 2.5 + Math.random() * 4.5,
+                    color,
+                    life: life * (0.6 + Math.random() * 0.6),
+                    maxLife: life
+                });
+            }
+        }
+
+        function spawnMuzzleBlast(x, y, angle) {
+            for (let i = 0; i < 14; i++) {
+                const spread = angle + (Math.random() - 0.5) * 0.7;
+                const spd = 160 + Math.random() * 320;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(spread) * spd,
+                    vy: Math.sin(spread) * spd,
+                    size: 3 + Math.random() * 4.5,
+                    color: i % 2 === 0 ? '#fbbf24' : '#f97316',
+                    life: 0.25 + Math.random() * 0.2,
+                    maxLife: 0.45
+                });
+            }
+        }
+
+        function updateAmmoHUD() {
+            const container = document.getElementById('ammoPips');
+            if (!container) return;
+            const active = [];
+            if (excavator.triBarrelTimer > 0) active.push('TRI-BARREL');
+            if (excavator.dualCannonTimer > 0) active.push('DUAL ARM');
+            if (excavator.laserBoostTimer > 0) active.push('LASER');
+            if (excavator.rapidFireTimer > 0) active.push('RAPID');
+            if (excavator.speedBoostTimer > 0) active.push('THERMAL SURGE');
+            if (excavator.shieldRadiusBoostTimer > 0) active.push('AEGIS NOVA');
+            if (excavator.jumpBoostTimer > 0) active.push('HIGH JUMP');
+
+            const label = active.length > 0 ? active.slice(0, 2).join(' + ') : 'STANDARD SHELLS';
+            container.innerHTML = `<span class="font-display font-bold text-amber-400 text-xs">${label}</span>`;
+        }
+
+        function toggleShield(forceState) {
+            excavator.shieldActive = typeof forceState === 'boolean' ? forceState : !excavator.shieldActive;
+            sound.playShieldSwap(excavator.shieldActive);
+            const modeEl = document.getElementById('modeVal');
+            const shieldBtn = document.getElementById('shieldToggleBtn');
+            if (excavator.shieldActive) {
+                modeEl.textContent = 'SHIELD ACTIVE';
+                modeEl.className = 'font-display font-bold text-xs text-cyan-400';
+                shieldBtn.classList.add('border-cyan-400', 'bg-cyan-950/60');
+            } else {
+                modeEl.textContent = 'CANNON ACTIVE';
+                modeEl.className = 'font-display font-bold text-xs text-amber-400';
+                shieldBtn.classList.remove('border-cyan-400', 'bg-cyan-950/60');
+            }
+        }
+
+        function toggleFlightMode() {
+            excavator.flyMode = !excavator.flyMode;
+            excavator.vy = 0;
+            excavator.onGround = false;
+            sound.playShieldSwap(excavator.flyMode);
+            const flyBtn = document.getElementById('flyToggleBtn');
+            if (flyBtn) {
+                if (excavator.flyMode) {
+                    flyBtn.classList.add('border-emerald-400', 'bg-emerald-950/60');
+                    flyBtn.innerHTML = '<span>TEST: FLY ON [F]</span>';
+                } else {
+                    flyBtn.classList.remove('border-emerald-400', 'bg-emerald-950/60');
+                    flyBtn.innerHTML = '<span>TEST: FLY [F]</span>';
+                }
+            }
+            if (excavator.flyMode) {
+                spawnParticles(excavator.x, excavator.y, '#34d399', 18, 220, 0.5);
+            }
+        }
+
+        function requestJump() {
+            if (!game.started || game.won) return;
+            excavator.jumpBufferTimer = 0.14;
+        }
+
+        function triggerPrimaryAction() {
+            if (!game.started || game.won) return;
+            sound.init();
+
+            if (excavator.shieldActive) {
+                if (excavator.shieldHopCooldown <= 0 && (excavator.onGround || excavator.coyoteTimer > 0)) {
+                    const dirX = Math.cos(excavator.gunAngle);
+                    const dirY = Math.sin(excavator.gunAngle);
+                    excavator.vx += dirX * 370;
+                    excavator.vy = Math.min(-350, dirY * 420 - 220);
+                    excavator.onGround = false;
+                    excavator.coyoteTimer = 0;
+                    excavator.shieldHopCooldown = 0.6;
+                    sound.playSteamBoost();
+                    spawnParticles(excavator.x, excavator.y + 18, '#22d3ee', 14, 200, 0.45);
+                }
+                return;
+            }
+
+            if (excavator.laserBoostTimer > 0) {
+                excavator.firingLaserBeam = true;
+                return;
+            }
+
+            const inBossArea = boss && boss.active && !boss.defeated;
+            const baseCooldown = excavator.speedBoostTimer > 0 ? 0.34 : 0.48;
+            const cooldownLimit = excavator.rapidFireTimer > 0 ? (inBossArea ? 0.18 : 0.12) : baseCooldown;
+            if (excavator.reloadTimer > 0) return;
+
+            excavator.reloadTimer = cooldownLimit;
+            excavator.recoilAnim = 1.0;
+            game.shotsFired++;
+            game.screenShake = Math.max(game.screenShake, 5);
+            sound.playCannonBlast();
+
+            const dirX = Math.cos(excavator.gunAngle);
+            const dirY = Math.sin(excavator.gunAngle);
+            const muzzleX = excavator.muzzle.x + dirX * 14;
+            const muzzleY = excavator.muzzle.y + dirY * 14;
+            spawnMuzzleBlast(muzzleX, muzzleY, excavator.gunAngle);
+
+            const baseDmg = (inBossArea && excavator.rapidFireTimer > 0) ? 0.42 : 1.0;
+
+            if (excavator.triBarrelTimer > 0) {
+                for (let s = -1; s <= 1; s++) {
+                    const ang = excavator.gunAngle + s * 0.13;
+                    playerShells.push({
+                        x: muzzleX,
+                        y: muzzleY,
+                        prevX: muzzleX,
+                        prevY: muzzleY,
+                        vx: Math.cos(ang) * 940 + excavator.vx * 0.25,
+                        vy: Math.sin(ang) * 940 + excavator.vy * 0.25,
+                        radius: 6.5,
+                        damage: baseDmg * 0.68,
+                        life: 1.9
+                    });
+                }
+            } else {
+                playerShells.push({
+                    x: muzzleX,
+                    y: muzzleY,
+                    prevX: muzzleX,
+                    prevY: muzzleY,
+                    vx: dirX * 940 + excavator.vx * 0.25,
+                    vy: dirY * 940 + excavator.vy * 0.25,
+                    radius: 7,
+                    damage: baseDmg,
+                    life: 2.0
+                });
+            }
+
+            if (excavator.dualCannonTimer > 0) {
+                const dualMuzzleX = excavator.x - excavator.facing * 18;
+                const dualMuzzleY = excavator.y - 28;
+                spawnMuzzleBlast(dualMuzzleX, dualMuzzleY, excavator.gunAngle);
+                playerShells.push({
+                    x: dualMuzzleX,
+                    y: dualMuzzleY,
+                    prevX: dualMuzzleX,
+                    prevY: dualMuzzleY,
+                    vx: dirX * 900 + excavator.vx * 0.25,
+                    vy: dirY * 900 + excavator.vy * 0.25,
+                    radius: 6,
+                    damage: baseDmg * 0.75,
+                    life: 1.8
+                });
+            }
+        }
+
+        function teleportToBoss() {
+            if (!game.started) {
+                document.getElementById('overlayModal').classList.add('hidden');
+                game.started = true;
+            }
+            excavator.x = boss.arenaMinX + 80;
+            excavator.y = GROUND_Y - 100;
+            excavator.vx = 0;
+            excavator.vy = 0;
+            game.bossLives = BOSS_MAX_LIVES;
+            updateAmmoHUD();
+            updateBossHUD();
+            sound.playShieldSwap(true);
+            spawnParticles(excavator.x, excavator.y, '#f59e0b', 28, 280, 0.7);
+        }
+
+        function respawnAtCheckpoint() {
+            sound.playExplosion();
+            spawnParticles(excavator.x, excavator.y, '#f59e0b', 24, 280, 0.7);
+            game.screenShake = 12;
+
+            if (boss && boss.active && !boss.defeated) {
+                game.bossLives = Math.max(0, game.bossLives - 1);
+                updateBossHUD();
+
+                if (game.bossLives <= 0) {
+                    game.bossLives = BOSS_MAX_LIVES;
+                    buildCourse();
+                    excavator.x = boss.arenaMinX + 80;
+                    excavator.y = GROUND_Y - 100;
+                    excavator.shieldRadiusBoostTimer = 0;
+                    excavator.aegisPulseTimer = 0;
+                    excavator.dualCannonTimer = 0;
+                    excavator.triBarrelTimer = 0;
+                    excavator.rapidFireTimer = 0;
+                    excavator.laserBoostTimer = 0;
+                    excavator.jumpBoostTimer = 0;
+                    excavator.speedBoostTimer = 0;
+                    updateBossHUD();
+                } else {
+                    excavator.x = Math.max(boss.arenaMinX + 80, Math.min(boss.arenaMaxX - 80, excavator.x));
+                    excavator.y = GROUND_Y - 140;
+                }
+            } else {
+                excavator.x = game.respawnX;
+                excavator.y = game.respawnY;
+            }
+
+            excavator.vx = 0;
+            excavator.vy = 0;
+            excavator.onGround = false;
+            excavator.reloadTimer = 0;
+            playerShells = [];
+            enemyShells = [];
+            bossShockwaves = [];
+            magmaGeysers = [];
+            updateAmmoHUD();
+        }
+
+        function resetFullRun() {
+            buildCourse();
+            game.started = true;
+            game.won = false;
+            game.elapsedTime = 0;
+            game.shotsFired = 0;
+            game.screenShake = 0;
+            game.bossLives = BOSS_MAX_LIVES;
+            game.respawnX = START_X;
+            game.respawnY = GROUND_Y - 120;
+
+            excavator.x = START_X;
+            excavator.y = GROUND_Y - 120;
+            excavator.vx = 0;
+            excavator.vy = 0;
+            excavator.onGround = false;
+            excavator.reloadTimer = 0;
+            excavator.rapidFireTimer = 0;
+            excavator.laserBoostTimer = 0;
+            excavator.jumpBoostTimer = 0;
+            excavator.speedBoostTimer = 0;
+            excavator.shieldRadiusBoostTimer = 0;
+            excavator.aegisPulseTimer = 0;
+            excavator.dualCannonTimer = 0;
+            excavator.triBarrelTimer = 0;
+            excavator.firingLaserBeam = false;
+            toggleShield(false);
+            updateAmmoHUD();
+            updateBossHUD();
+
+            playerShells = [];
+            enemyShells = [];
+            particles = [];
+            novaWaves = [];
+            game.cameraX = Math.max(0, excavator.x - width * 0.32);
+            game.cameraY = GROUND_Y - height * 0.68;
+
+            document.getElementById('overlayModal').classList.add('hidden');
+        }
+
+        function updateArmKinematics() {
+            const shoulderX = excavator.x + excavator.facing * 12;
+            const shoulderY = excavator.y - 14;
+            excavator.armShoulder = { x: shoulderX, y: shoulderY };
+
+            const worldTargetX = pointer.screenX + game.cameraX;
+            const worldTargetY = pointer.screenY + game.cameraY;
+            excavator.aimX = worldTargetX;
+            excavator.aimY = worldTargetY;
+
+            const dx = worldTargetX - shoulderX;
+            const dy = worldTargetY - shoulderY;
+            const aimAngle = Math.atan2(dy, dx);
+            excavator.gunAngle = aimAngle;
+            if (Math.abs(dx) > 12) {
+                excavator.facing = dx >= 0 ? 1 : -1;
+            }
+
+            const L1 = 44;
+            const L2 = 42;
+            const desiredReach = Math.min(L1 + L2 - 4, Math.max(24, Math.hypot(dx, dy) * 0.52));
+            const wristTargetX = shoulderX + Math.cos(aimAngle) * desiredReach;
+            const wristTargetY = shoulderY + Math.sin(aimAngle) * desiredReach;
+
+            const dist = Math.hypot(wristTargetX - shoulderX, wristTargetY - shoulderY);
+            const cosElbow = Math.max(-1, Math.min(1, (L1 * L1 + L2 * L2 - dist * dist) / (2 * L1 * L2)));
+            const elbowBend = (Math.PI - Math.acos(cosElbow)) * (-excavator.facing);
+
+            const baseAngle = Math.atan2(wristTargetY - shoulderY, wristTargetX - shoulderX);
+            const shoulderAngle = baseAngle - elbowBend * 0.5;
+
+            const elbowX = shoulderX + Math.cos(shoulderAngle) * L1;
+            const elbowY = shoulderY + Math.sin(shoulderAngle) * L1;
+
+            const wristX = elbowX + Math.cos(shoulderAngle + elbowBend) * L2;
+            const wristY = elbowY + Math.sin(shoulderAngle + elbowBend) * L2;
+
+            const recoilOffset = excavator.recoilAnim * 8;
+            const barrelLen = 38 - recoilOffset;
+            const muzzleX = wristX + Math.cos(aimAngle) * barrelLen;
+            const muzzleY = wristY + Math.sin(aimAngle) * barrelLen;
+
+            excavator.armElbow = { x: elbowX, y: elbowY };
+            excavator.armWrist = { x: wristX, y: wristY };
+            excavator.muzzle = { x: muzzleX, y: muzzleY };
+        }
+
+        function segmentCircleIntersect(x1, y1, x2, y2, cx, cy, r) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(cx - x1, cy - y1) <= r;
+            let t = ((cx - x1) * dx + (cy - y1) * dy) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+            const closestX = x1 + t * dx;
+            const closestY = y1 + t * dy;
+            return Math.hypot(cx - closestX, cy - closestY) <= r;
+        }
+
+        function getShieldCenterAndRadius() {
+            const shieldDist = excavator.shieldRadiusBoostTimer > 0 ? 86 : 58;
+            const sx = excavator.armWrist.x + Math.cos(excavator.gunAngle) * shieldDist;
+            const sy = excavator.armWrist.y + Math.sin(excavator.gunAngle) * shieldDist;
+            const shieldRadius = excavator.shieldRadiusBoostTimer > 0 ? 118 : 74;
+            return { sx, sy, shieldRadius };
+        }
+
+        function isBlockedByShield(projX, projY) {
+            if (!excavator.shieldActive) return false;
+            const { sx, sy, shieldRadius } = getShieldCenterAndRadius();
+            const dist = Math.hypot(projX - sx, projY - sy);
+            if (dist > shieldRadius) return false;
+
+            const shieldDirX = Math.cos(excavator.gunAngle);
+            const shieldDirY = Math.sin(excavator.gunAngle);
+            const toProjX = (projX - excavator.x) / (Math.hypot(projX - excavator.x, projY - excavator.y) || 1);
+            const toProjY = (projY - excavator.y) / (Math.hypot(projX - excavator.x, projY - excavator.y) || 1);
+            const dot = shieldDirX * toProjX + shieldDirY * toProjY;
+            return dot > -0.3;
+        }
+
+        function isBeamBlockedByShield(bx1, by1, bx2, by2) {
+            if (!excavator.shieldActive) return false;
+            const { sx, sy, shieldRadius } = getShieldCenterAndRadius();
+            if (!segmentCircleIntersect(bx1, by1, bx2, by2, sx, sy, shieldRadius)) return false;
+
+            const bossToPlayerX = excavator.x - bx1;
+            const bossToPlayerY = excavator.y - by1;
+            const bossToShieldX = sx - bx1;
+            const bossToShieldY = sy - by1;
+            const playerDistSq = bossToPlayerX * bossToPlayerX + bossToPlayerY * bossToPlayerY;
+            const shieldDistSq = bossToShieldX * bossToShieldX + bossToShieldY * bossToShieldY;
+            return shieldDistSq <= playerDistSq + 3600;
+        }
+
+        function damageBoss(amount) {
+            if (!boss || !boss.active || boss.defeated) return;
+            boss.hp -= amount;
+            boss.hitFlash = 0.12;
+
+            if (boss.phase === 1 && boss.hp <= 60) {
+                boss.phase = 2;
+                boss.state = 'idle';
+                boss.stateTimer = 0.9;
+                game.screenShake = 16;
+                sound.playExplosion();
+                spawnParticles(boss.x, boss.y, '#f97316', 36, 320, 0.75);
+            } else if (boss.phase === 2 && boss.hp <= 30) {
+                boss.phase = 3;
+                boss.state = 'idle';
+                boss.stateTimer = 0.75;
+                game.screenShake = 20;
+                sound.playExplosion();
+                spawnParticles(boss.x, boss.y, '#ef4444', 44, 360, 0.85);
+            }
+
+            updateBossHUD();
+
+            if (boss.hp <= 0) {
+                boss.hp = 0;
+                boss.defeated = true;
+                boss.active = false;
+                enemyShells = [];
+                bossShockwaves = [];
+                magmaGeysers = [];
+                music.setMode('victory');
+                sound.playExplosion();
+                spawnParticles(boss.x, boss.y, '#fbbf24', 65, 380, 1.2);
+                game.screenShake = 22;
+                updateBossHUD();
+            }
+        }
+
+        function update(dt) {
+            if (!game.started || game.won) return;
+
+            if (boss && boss.defeated) {
+                music.setMode('victory');
+            } else if (boss && boss.active) {
+                music.setMode('boss_p' + boss.phase);
+            } else {
+                music.setMode('exploration');
+            }
+
+            game.elapsedTime += dt;
+            if (game.screenShake > 0) game.screenShake = Math.max(0, game.screenShake - dt * 28);
+            if (excavator.recoilAnim > 0) excavator.recoilAnim = Math.max(0, excavator.recoilAnim - dt * 5.5);
+            if (excavator.shieldHopCooldown > 0) excavator.shieldHopCooldown = Math.max(0, excavator.shieldHopCooldown - dt);
+
+            const prevBoostCount = [
+                excavator.rapidFireTimer,
+                excavator.laserBoostTimer,
+                excavator.jumpBoostTimer,
+                excavator.speedBoostTimer,
+                excavator.shieldRadiusBoostTimer,
+                excavator.dualCannonTimer,
+                excavator.triBarrelTimer
+            ].filter(t => t > 0).length;
+
+            if (excavator.rapidFireTimer > 0) excavator.rapidFireTimer = Math.max(0, excavator.rapidFireTimer - dt);
+            if (excavator.laserBoostTimer > 0) excavator.laserBoostTimer = Math.max(0, excavator.laserBoostTimer - dt);
+            if (excavator.jumpBoostTimer > 0) excavator.jumpBoostTimer = Math.max(0, excavator.jumpBoostTimer - dt);
+            if (excavator.speedBoostTimer > 0) excavator.speedBoostTimer = Math.max(0, excavator.speedBoostTimer - dt);
+            if (excavator.dualCannonTimer > 0) excavator.dualCannonTimer = Math.max(0, excavator.dualCannonTimer - dt);
+            if (excavator.triBarrelTimer > 0) excavator.triBarrelTimer = Math.max(0, excavator.triBarrelTimer - dt);
+
+            if (excavator.shieldRadiusBoostTimer > 0) {
+                excavator.shieldRadiusBoostTimer = Math.max(0, excavator.shieldRadiusBoostTimer - dt);
+                excavator.aegisPulseTimer -= dt;
+                if (excavator.aegisPulseTimer <= 0) {
+                    excavator.aegisPulseTimer = 5.0;
+                    emitAegisNovaPulse();
+                }
+            } else {
+                excavator.aegisPulseTimer = 0;
+            }
+
+            const currBoostCount = [
+                excavator.rapidFireTimer,
+                excavator.laserBoostTimer,
+                excavator.jumpBoostTimer,
+                excavator.speedBoostTimer,
+                excavator.shieldRadiusBoostTimer,
+                excavator.dualCannonTimer,
+                excavator.triBarrelTimer
+            ].filter(t => t > 0).length;
+
+            if (prevBoostCount !== currBoostCount) updateAmmoHUD();
+            if (excavator.laserBoostTimer <= 0) excavator.firingLaserBeam = false;
+            if (excavator.reloadTimer > 0) excavator.reloadTimer = Math.max(0, excavator.reloadTimer - dt);
+
+            for (let i = novaWaves.length - 1; i >= 0; i--) {
+                const nw = novaWaves[i];
+                nw.x = excavator.x;
+                nw.y = excavator.y;
+                nw.life -= dt;
+                const progress = 1 - Math.max(0, nw.life / nw.maxLife);
+                nw.radius = 26 + (nw.maxRadius - 26) * progress;
+                if (nw.life <= 0) novaWaves.splice(i, 1);
+            }
+
+            for (const sv of steamVents) {
+                sv.timer += dt;
+                if (sv.active) {
+                    if (sv.timer >= sv.activeDuration) {
+                        sv.timer = 0;
+                        sv.active = false;
+                    }
+                } else {
+                    if (sv.timer >= sv.idleDuration) {
+                        sv.timer = 0;
+                        sv.active = true;
+                    }
+                }
+            }
+
+            for (const mp of movingPlatforms) {
+                mp.prevX = mp.x;
+                mp.x += mp.vx * dt;
+                if (mp.x < mp.minX) {
+                    mp.x = mp.minX;
+                    mp.vx = Math.abs(mp.vx);
+                } else if (mp.x > mp.maxX) {
+                    mp.x = mp.maxX;
+                    mp.vx = -Math.abs(mp.vx);
+                }
+            }
+
+            for (const cr of crushers) {
+                cr.timer += dt;
+                const cycle = cr.timer % cr.period;
+                if (cycle < cr.period * 0.56) {
+                    cr.state = 'idle';
+                    cr.currentY += (cr.baseY - cr.currentY) * Math.min(1, dt * 6);
+                } else if (cycle < cr.period * 0.73) {
+                    cr.state = 'telegraph';
+                    cr.currentY = cr.baseY + Math.sin(performance.now() * 0.06) * 3;
+                } else if (cycle < cr.period * 0.86) {
+                    if (cr.state !== 'slamming') {
+                        cr.state = 'slamming';
+                        if (Math.abs(cr.x - excavator.x) < 700) {
+                            game.screenShake = Math.max(game.screenShake, 6);
+                            sound.playExplosion();
+                        }
+                    }
+                    cr.currentY += ((cr.baseY + cr.targetDrop) - cr.currentY) * Math.min(1, dt * 20);
+                } else {
+                    cr.state = 'retract';
+                    cr.currentY += (cr.baseY - cr.currentY) * Math.min(1, dt * 8);
+                }
+            }
+
+            if (boss && boss.active && !boss.defeated) {
+                game.bossPowerupTimer -= dt;
+                if (game.bossPowerupTimer <= 0) {
+                    game.bossPowerupTimer = 9.0;
+                    const types = ['tri_barrel', 'thermal_surge', 'aegis_nova', 'laser', 'dual_cannon'];
+                    const chosenType = types[Math.floor(Math.random() * types.length)];
+                    const labels = {
+                        tri_barrel: 'TRI-BARREL',
+                        thermal_surge: 'THERMAL SURGE',
+                        aegis_nova: 'AEGIS NOVA',
+                        laser: 'LASER BEAM',
+                        dual_cannon: 'DUAL ARM'
+                    };
+                    const spawnX = boss.arenaMinX + 180 + Math.random() * (boss.arenaMaxX - boss.arenaMinX - 360);
+                    powerups.push({
+                        x: spawnX,
+                        y: GROUND_Y - 150,
+                        type: chosenType,
+                        collected: false,
+                        radius: 21,
+                        label: labels[chosenType]
+                    });
+                    spawnParticles(spawnX, GROUND_Y - 150, '#fbbf24', 18, 220, 0.55);
+                }
+            }
+
+            if (excavator.laserBoostTimer > 0 && excavator.firingLaserBeam) {
+                const beamLen = 1200;
+                const startX = excavator.muzzle.x;
+                const startY = excavator.muzzle.y;
+                const endX = startX + Math.cos(excavator.gunAngle) * beamLen;
+                const endY = startY + Math.sin(excavator.gunAngle) * beamLen;
+
+                game.screenShake = Math.max(game.screenShake, 4);
+                const inBossArea = boss && boss.active && !boss.defeated;
+                const bossDamageMultiplier = inBossArea ? 0.36 : 1.0;
+
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const en = enemies[j];
+                    if (segmentCircleIntersect(startX, startY, endX, endY, en.x, en.y, en.radius + 12)) {
+                        en.hp -= dt * 15;
+                        spawnParticles(en.x, en.y, '#ef4444', 3, 120, 0.2);
+                        if (en.hp <= 0) {
+                            sound.playExplosion();
+                            spawnParticles(en.x, en.y, '#f59e0b', 24, 260, 0.65);
+                            game.screenShake = Math.max(game.screenShake, 8);
+                            enemies.splice(j, 1);
+                        }
+                    }
+                }
+
+                if (inBossArea && segmentCircleIntersect(startX, startY, endX, endY, boss.x, boss.y, boss.radius + 18)) {
+                    damageBoss(dt * 15 * bossDamageMultiplier);
+                    spawnParticles(boss.x, boss.y, '#ef4444', 4, 160, 0.25);
+                }
+            }
+
+            const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            const maxWalkSpeed = excavator.flyMode ? 650 : (excavator.speedBoostTimer > 0 ? 520 : 325);
+            const accel = excavator.onGround ? 3300 : 1900;
+            if (moveDir !== 0) {
+                excavator.vx += moveDir * accel * dt;
+                if (Math.abs(excavator.vx) > maxWalkSpeed && Math.sign(excavator.vx) === moveDir) {
+                    excavator.vx += (moveDir * maxWalkSpeed - excavator.vx) * Math.min(1, dt * 10);
+                }
+                if (excavator.onGround) {
+                    excavator.walkPhase += dt * 14 * Math.abs(excavator.vx / maxWalkSpeed);
+                }
+            } else {
+                const friction = excavator.flyMode ? 8 : (excavator.onGround ? 14 : 3.2);
+                excavator.vx -= excavator.vx * Math.min(1, dt * friction);
+            }
+
+            if (excavator.flyMode) {
+                const vertDir = (keys.down ? 1 : 0) - ((keys.up || keys.jumpHeld) ? 1 : 0);
+                const flySpeed = 520;
+                if (vertDir !== 0) {
+                    excavator.vy += vertDir * 2400 * dt;
+                    excavator.vy = Math.max(-flySpeed, Math.min(flySpeed, excavator.vy));
+                } else {
+                    excavator.vy -= excavator.vy * Math.min(1, dt * 9);
+                }
+                excavator.x += excavator.vx * dt;
+                excavator.y += excavator.vy * dt;
+                excavator.y = Math.max(-280, Math.min(GROUND_Y - 28, excavator.y));
+                excavator.onGround = false;
+                if (Math.random() < 0.45) {
+                    spawnParticles(excavator.x, excavator.y + 24, '#34d399', 1, 90, 0.25);
+                }
+            } else {
+                if (excavator.onGround) {
+                    excavator.coyoteTimer = 0.12;
+                } else {
+                    excavator.coyoteTimer = Math.max(0, excavator.coyoteTimer - dt);
+                }
+
+                if (excavator.jumpBufferTimer > 0) {
+                    excavator.jumpBufferTimer = Math.max(0, excavator.jumpBufferTimer - dt);
+                    if (excavator.coyoteTimer > 0) {
+                        const jumpForce = excavator.jumpBoostTimer > 0 ? -860 : -535;
+                        excavator.vy = jumpForce;
+                        excavator.onGround = false;
+                        excavator.coyoteTimer = 0;
+                        excavator.jumpBufferTimer = 0;
+                        sound.playLegJump();
+                        spawnParticles(excavator.x, excavator.y + 22, excavator.jumpBoostTimer > 0 ? '#34d399' : '#94a3b8', 14, 180, 0.4);
+                    }
+                }
+
+                for (const sv of steamVents) {
+                    if (!sv.active) continue;
+                    if (
+                        excavator.x + 22 > sv.x + 4 &&
+                        excavator.x - 22 < sv.x + sv.w - 4 &&
+                        excavator.y + 28 >= sv.y - sv.h &&
+                        excavator.y - 12 <= sv.y + 10
+                    ) {
+                        if (excavator.vy > sv.boostVy * 0.65) {
+                            sound.playSteamBoost();
+                        }
+                        excavator.vy = Math.min(excavator.vy - 1800 * dt, sv.boostVy);
+                        excavator.onGround = false;
+                        spawnParticles(sv.x + sv.w * 0.5, excavator.y + 18, '#e2e8f0', 2, 130, 0.3);
+                    }
+                }
+
+                excavator.vy += GRAVITY * dt;
+                const prevX = excavator.x;
+                const prevY = excavator.y;
+                excavator.x += excavator.vx * dt;
+                excavator.y += excavator.vy * dt;
+
+                excavator.onGround = false;
+                const footOffset = 28;
+                const halfW = excavator.width * 0.42;
+
+                for (const cr of crushers) {
+                    const col = getCrusherColumnRect(cr);
+                    const solidBoxes = [
+                        { x: col.x, y: col.y, w: col.w, h: col.h },
+                        { x: cr.x, y: cr.currentY, w: cr.w, h: cr.h }
+                    ];
+
+                    for (const box of solidBoxes) {
+                        const overlapsX = excavator.x + halfW > box.x && excavator.x - halfW < box.x + box.w;
+                        const overlapsY = excavator.y + footOffset > box.y && excavator.y - 18 < box.y + box.h;
+                        if (!overlapsX || !overlapsY) continue;
+
+                        const prevBottom = prevY + footOffset;
+                        const currBottom = excavator.y + footOffset;
+                        const prevTop = prevY - 18;
+                        const currTop = excavator.y - 18;
+
+                        if (excavator.vy >= 0 && prevBottom <= box.y + 14 && currBottom >= box.y) {
+                            excavator.y = box.y - footOffset;
+                            excavator.vy = 0;
+                            excavator.onGround = true;
+                        } else if (excavator.vy < 0 && prevTop >= box.y + box.h - 14 && currTop <= box.y + box.h) {
+                            excavator.y = box.y + box.h + 18;
+                            excavator.vy = 0;
+                        } else {
+                            if (prevX + halfW <= box.x + 10) {
+                                excavator.x = box.x - halfW;
+                                excavator.vx = 0;
+                            } else if (prevX - halfW >= box.x + box.w - 10) {
+                                excavator.x = box.x + box.w + halfW;
+                                excavator.vx = 0;
+                            } else {
+                                respawnAtCheckpoint();
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                for (const p of platforms) {
+                    if (excavator.x + halfW > p.x && excavator.x - halfW < p.x + p.w) {
+                        const prevFoot = prevY + footOffset;
+                        const currFoot = excavator.y + footOffset;
+                        if (excavator.vy >= 0 && prevFoot <= p.y + 14 && currFoot >= p.y) {
+                            excavator.y = p.y - footOffset;
+                            excavator.vy = 0;
+                            excavator.onGround = true;
+                        }
+                    }
+                }
+
+                for (const mp of movingPlatforms) {
+                    if (excavator.x + halfW > mp.x && excavator.x - halfW < mp.x + mp.w) {
+                        const prevFoot = prevY + footOffset;
+                        const currFoot = excavator.y + footOffset;
+                        if (excavator.vy >= 0 && prevFoot <= mp.y + 14 && currFoot >= mp.y) {
+                            excavator.y = mp.y - footOffset;
+                            excavator.vy = 0;
+                            excavator.onGround = true;
+                            excavator.x += (mp.x - mp.prevX);
+                        }
+                    }
+                }
+
+                if (excavator.y > GROUND_Y + 260) {
+                    respawnAtCheckpoint();
+                    return;
+                }
+
+                for (const pit of slagPits) {
+                    if (excavator.x > pit.x && excavator.x < pit.x + pit.w && excavator.y + footOffset > pit.y + 12) {
+                        respawnAtCheckpoint();
+                        return;
+                    }
+                }
+
+                for (const s of spikes) {
+                    if (
+                        excavator.x + 22 > s.x + 6 &&
+                        excavator.x - 22 < s.x + s.w - 6 &&
+                        excavator.y + footOffset > s.y + 4 &&
+                        excavator.y - 16 < s.y + s.h
+                    ) {
+                        respawnAtCheckpoint();
+                        return;
+                    }
+                }
+            }
+
+            if (excavator.x < 60) {
+                excavator.x = 60;
+                excavator.vx = 0;
+            }
+            if (boss && boss.active && !boss.defeated) {
+                if (excavator.x < boss.arenaMinX) {
+                    excavator.x = boss.arenaMinX;
+                    excavator.vx = Math.max(0, excavator.vx);
+                }
+                if (excavator.x > boss.arenaMaxX) {
+                    excavator.x = boss.arenaMaxX;
+                    excavator.vx = Math.min(0, excavator.vx);
+                }
+            }
+
+            for (const cp of checkpoints) {
+                if (!cp.activated && Math.abs(excavator.x - cp.x) < 48 && Math.abs(excavator.y - (cp.y - 28)) < 90) {
+                    cp.activated = true;
+                    game.respawnX = cp.x;
+                    game.respawnY = cp.y - 60;
+                    sound.playShieldSwap(true);
+                    spawnParticles(cp.x, cp.y - 40, '#34d399', 22, 220, 0.65);
+                }
+            }
+
+            for (const pw of powerups) {
+                if (!pw.collected && Math.hypot(excavator.x - pw.x, excavator.y - pw.y) < 38) {
+                    pw.collected = true;
+                    sound.playShieldSwap(true);
+                    const color = pw.type === 'tri_barrel' ? '#fbbf24' : (pw.type === 'aegis_nova' ? '#22d3ee' : (pw.type === 'thermal_surge' ? '#f97316' : '#34d399'));
+                    spawnParticles(pw.x, pw.y, color, 22, 240, 0.6);
+
+                    const inBossArea = boss && boss.active && !boss.defeated;
+                    if (pw.type === 'rapid') {
+                        excavator.rapidFireTimer = inBossArea ? 7.0 : 14.0;
+                    } else if (pw.type === 'laser') {
+                        excavator.laserBoostTimer = inBossArea ? 3.5 : 12.0;
+                    } else if (pw.type === 'jump') {
+                        excavator.jumpBoostTimer = 15.0;
+                    } else if (pw.type === 'shield_ext') {
+                        excavator.shieldRadiusBoostTimer = 16.0;
+                    } else if (pw.type === 'dual_cannon') {
+                        excavator.dualCannonTimer = 15.0;
+                    } else if (pw.type === 'tri_barrel') {
+                        excavator.triBarrelTimer = inBossArea ? 9.0 : 16.0;
+                    } else if (pw.type === 'thermal_surge') {
+                        excavator.speedBoostTimer = 14.0;
+                        excavator.rapidFireTimer = Math.max(excavator.rapidFireTimer, inBossArea ? 6.0 : 12.0);
+                    } else if (pw.type === 'aegis_nova') {
+                        triggerAegisNova();
+                    }
+                    updateAmmoHUD();
+                }
+            }
+
+            updateArmKinematics();
+
+            for (let i = playerShells.length - 1; i >= 0; i--) {
+                const sh = playerShells[i];
+                sh.prevX = sh.x;
+                sh.prevY = sh.y;
+                sh.vy += GRAVITY * 0.2 * dt;
+                sh.x += sh.vx * dt;
+                sh.y += sh.vy * dt;
+                sh.life -= dt;
+
+                let hit = false;
+                const inBossAreaShell = boss && boss.active && !boss.defeated && sh.x >= boss.arenaMinX && sh.x <= boss.arenaMaxX;
+                if (!inBossAreaShell) {
+                    for (const p of platforms) {
+                        if (sh.x > p.x && sh.x < p.x + p.w && sh.y > p.y && sh.y < p.y + p.h) {
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (!hit) {
+                        for (const cr of crushers) {
+                            const col = getCrusherColumnRect(cr);
+                            if (
+                                (sh.x > col.x && sh.x < col.x + col.w && sh.y > col.y && sh.y < col.y + col.h) ||
+                                (sh.x > cr.x && sh.x < cr.x + cr.w && sh.y > cr.currentY && sh.y < cr.currentY + cr.h)
+                            ) {
+                                hit = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!hit) {
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const en = enemies[j];
+                        if (segmentCircleIntersect(sh.prevX, sh.prevY, sh.x, sh.y, en.x, en.y, en.radius + sh.radius)) {
+                            hit = true;
+                            en.hp -= sh.damage;
+                            spawnParticles(sh.x, sh.y, '#fbbf24', 12, 200, 0.45);
+                            if (en.hp <= 0) {
+                                sound.playExplosion();
+                                spawnParticles(en.x, en.y, '#f59e0b', 24, 260, 0.65);
+                                game.screenShake = Math.max(game.screenShake, 8);
+                                enemies.splice(j, 1);
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                if (!hit && boss && boss.active && !boss.defeated) {
+                    if (segmentCircleIntersect(sh.prevX, sh.prevY, sh.x, sh.y, boss.x, boss.y, boss.radius + sh.radius)) {
+                        hit = true;
+                        damageBoss(sh.damage);
+                        spawnParticles(sh.x, sh.y, '#fbbf24', 14, 240, 0.45);
+                    }
+                }
+
+                if (hit || sh.life <= 0) {
+                    if (hit) spawnParticles(sh.x, sh.y, '#f59e0b', 8, 150, 0.35);
+                    playerShells.splice(i, 1);
+                }
+            }
+
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                const en = enemies[j];
+                en.x += en.vx * dt;
+                if (en.x < en.patrolMin) {
+                    en.x = en.patrolMin;
+                    en.vx = Math.abs(en.vx);
+                } else if (en.x > en.patrolMax) {
+                    en.x = en.patrolMax;
+                    en.vx = -Math.abs(en.vx);
+                }
+
+                const distToPlayer = Math.hypot(excavator.x - en.x, excavator.y - en.y);
+                if (distToPlayer < 820) {
+                    en.shootTimer -= dt;
+                    if (en.shootTimer <= 0) {
+                        const ang = Math.atan2(excavator.y - en.y, excavator.x - en.x);
+                        if (en.type === 'cinder_skimmer') {
+                            en.shootTimer = 1.8;
+                            for (let b = -1; b <= 1; b++) {
+                                enemyShells.push({
+                                    x: en.x,
+                                    y: en.y,
+                                    vx: Math.cos(ang + b * 0.22) * 340,
+                                    vy: Math.sin(ang + b * 0.22) * 340,
+                                    radius: 6.5,
+                                    gravity: 0,
+                                    color: '#fbbf24',
+                                    life: 3.4
+                                });
+                            }
+                        } else if (en.type === 'slag_spitter') {
+                            en.shootTimer = 2.05;
+                            for (let m = -1; m <= 1; m += 2) {
+                                const dropX = excavator.x + m * 105;
+                                const vx = (dropX - en.x) / 1.2;
+                                enemyShells.push({
+                                    x: en.x,
+                                    y: en.y - 16,
+                                    vx,
+                                    vy: -510,
+                                    radius: 8,
+                                    gravity: 780,
+                                    color: '#f97316',
+                                    life: 3.2
+                                });
+                            }
+                        } else if (en.type === 'forge_sentinel') {
+                            en.shootTimer = 1.85;
+                            enemyShells.push({
+                                x: en.x,
+                                y: en.y - 8,
+                                vx: Math.cos(ang) * 410,
+                                vy: Math.sin(ang) * 410,
+                                radius: 8.5,
+                                gravity: 0,
+                                color: '#ef4444',
+                                life: 3.4
+                            });
+                            enemyShells.push({
+                                x: en.x,
+                                y: en.y + 8,
+                                vx: Math.cos(ang - 0.16) * 310,
+                                vy: Math.sin(ang - 0.16) * 310,
+                                radius: 6,
+                                gravity: 0,
+                                color: '#fbbf24',
+                                life: 3.4
+                            });
+                            enemyShells.push({
+                                x: en.x,
+                                y: en.y + 8,
+                                vx: Math.cos(ang + 0.16) * 310,
+                                vy: Math.sin(ang + 0.16) * 310,
+                                radius: 6,
+                                gravity: 0,
+                                color: '#fbbf24',
+                                life: 3.4
+                            });
+                        } else {
+                            en.shootTimer = 1.4;
+                            enemyShells.push({
+                                x: en.x,
+                                y: en.y,
+                                vx: Math.cos(ang) * 410,
+                                vy: Math.sin(ang) * 410,
+                                radius: 7,
+                                gravity: 0,
+                                color: '#ef4444',
+                                life: 3.2
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (boss && !boss.defeated) {
+                if (!boss.active && excavator.x >= boss.arenaMinX + 90) {
+                    boss.active = true;
+                    updateBossHUD();
+                }
+
+                if (boss.active) {
+                    boss.hoverPhase += dt * (2.2 + boss.phase * 0.55);
+                    boss.coreSpin += dt * (12 + boss.phase * 7);
+                    if (boss.hitFlash > 0) boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+
+                    const speedMult = boss.phase === 3 ? 1.45 : (boss.phase === 2 ? 1.22 : 1.0);
+                    const intervalMult = boss.phase === 3 ? 0.62 : (boss.phase === 2 ? 0.8 : 1.0);
+
+                    boss.stateTimer -= dt;
+
+                    if (boss.state === 'idle') {
+                        const arenaCenter = (boss.arenaMinX + boss.arenaMaxX) * 0.5;
+                        const patrolSpan = boss.phase === 3 ? 980 : 780;
+                        const targetX = arenaCenter + Math.cos(boss.hoverPhase * 0.65) * patrolSpan;
+                        const targetY = GROUND_Y - 255 + Math.sin(boss.hoverPhase * 1.25) * 42;
+                        boss.x += (targetX - boss.x) * Math.min(1, dt * 2.8 * speedMult);
+                        boss.y += (targetY - boss.y) * Math.min(1, dt * 3.1 * speedMult);
+
+                        if (boss.stateTimer <= 0) {
+                            let pool = ['magma_volley', 'slag_mortar', 'thermal_beam'];
+                            if (boss.phase === 2) {
+                                pool = ['magma_volley', 'slag_mortar', 'thermal_beam', 'ember_ring', 'piston_slam', 'foundry_dash'];
+                            } else if (boss.phase === 3) {
+                                pool = ['eruption_geysers', 'twin_beam', 'hyper_spiral', 'piston_slam', 'foundry_dash', 'magma_volley'];
+                            }
+                            const choices = pool.filter(m => m !== boss.lastMove);
+                            boss.state = choices[Math.floor(Math.random() * choices.length)];
+                            boss.lastMove = boss.state;
+
+                            if (boss.state === 'magma_volley') {
+                                boss.stateTimer = 1.4 * intervalMult;
+                                const baseAng = Math.atan2(excavator.y - boss.y, excavator.x - boss.x);
+                                const count = boss.phase === 3 ? 11 : (boss.phase === 2 ? 9 : 7);
+                                for (let k = 0; k < count; k++) {
+                                    const offset = (k - (count - 1) / 2) * 0.15;
+                                    enemyShells.push({
+                                        x: boss.x,
+                                        y: boss.y + 18,
+                                        vx: Math.cos(baseAng + offset) * 240 * speedMult,
+                                        vy: Math.sin(baseAng + offset) * 240 * speedMult,
+                                        radius: 8,
+                                        gravity: 0,
+                                        color: '#fbbf24',
+                                        life: 4.5
+                                    });
+                                }
+                                sound.playCannonBlast();
+                            } else if (boss.state === 'slag_mortar') {
+                                boss.stateTimer = 1.65 * intervalMult;
+                                const count = boss.phase === 2 ? 10 : 7;
+                                for (let k = 0; k < count; k++) {
+                                    const dropX = excavator.x + (k - (count - 1) / 2) * 140;
+                                    const flightTime = 1.3 / speedMult;
+                                    enemyShells.push({
+                                        x: boss.x,
+                                        y: boss.y - 24,
+                                        vx: (dropX - boss.x) / flightTime,
+                                        vy: -580,
+                                        radius: 9,
+                                        gravity: 780,
+                                        color: '#f97316',
+                                        life: 3.6
+                                    });
+                                }
+                                sound.playCannonBlast();
+                            } else if (boss.state === 'thermal_beam' || boss.state === 'twin_beam') {
+                                boss.stateTimer = 0.85 * intervalMult;
+                                const aim = Math.atan2(excavator.y - boss.y, excavator.x - boss.x);
+                                const sweepSpan = boss.state === 'twin_beam' ? 0.95 : 0.72;
+                                boss.laserStartAng = aim - sweepSpan * 0.5;
+                                boss.laserEndAng = aim + sweepSpan * 0.5;
+                                boss.laserCurrentAng = boss.laserStartAng;
+                                excavator.jumpBoostTimer = Math.max(excavator.jumpBoostTimer, 3.5);
+                                excavator.speedBoostTimer = Math.max(excavator.speedBoostTimer, 3.5);
+                                updateAmmoHUD();
+                            } else if (boss.state === 'ember_ring') {
+                                boss.stateTimer = 1.5 * intervalMult;
+                                const count = 14;
+                                for (let k = 0; k < count; k++) {
+                                    const ang = (k / count) * Math.PI * 2;
+                                    enemyShells.push({
+                                        x: boss.x,
+                                        y: boss.y,
+                                        vx: Math.cos(ang) * 280 * speedMult,
+                                        vy: Math.sin(ang) * 280 * speedMult,
+                                        radius: 7,
+                                        gravity: 0,
+                                        color: '#ef4444',
+                                        life: 4.0
+                                    });
+                                }
+                                sound.playExplosion();
+                            } else if (boss.state === 'piston_slam') {
+                                boss.stateTimer = 0.95 * intervalMult;
+                                boss.slamTargetX = Math.max(boss.arenaMinX + 140, Math.min(boss.arenaMaxX - 140, excavator.x));
+                            } else if (boss.state === 'foundry_dash') {
+                                boss.stateTimer = 1.15 * intervalMult;
+                                const goLeft = boss.x > (boss.arenaMinX + boss.arenaMaxX) * 0.5;
+                                boss.dashTargetX = goLeft ? boss.arenaMinX + 180 : boss.arenaMaxX - 180;
+                                boss.dashTargetY = GROUND_Y - 90;
+                            } else if (boss.state === 'eruption_geysers') {
+                                boss.stateTimer = 1.8;
+                                const geyserCount = 6;
+                                for (let g = 0; g < geyserCount; g++) {
+                                    const gx = boss.arenaMinX + 240 + ((boss.arenaMaxX - boss.arenaMinX - 480) * (g / (geyserCount - 1))) + (Math.random() - 0.5) * 140;
+                                    magmaGeysers.push({
+                                        x: gx,
+                                        w: 56,
+                                        warnTimer: 0.95,
+                                        eruptTimer: 0.95,
+                                        active: false
+                                    });
+                                }
+                                sound.playExplosion();
+                            } else if (boss.state === 'hyper_spiral') {
+                                boss.stateTimer = 1.9;
+                                boss.burstShotsLeft = 18;
+                                boss.burstCooldown = 0.08;
+                                boss.spiralAngle = Math.atan2(excavator.y - boss.y, excavator.x - boss.x);
+                            }
+                        }
+                    } else if (boss.state === 'magma_volley' || boss.state === 'slag_mortar' || boss.state === 'ember_ring' || boss.state === 'eruption_geysers') {
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.35 * intervalMult;
+                        }
+                    } else if (boss.state === 'hyper_spiral') {
+                        boss.burstCooldown -= dt;
+                        if (boss.burstShotsLeft > 0 && boss.burstCooldown <= 0) {
+                            boss.burstShotsLeft--;
+                            boss.burstCooldown = 0.08;
+                            boss.spiralAngle += 0.34;
+                            for (let b = 0; b < 2; b++) {
+                                const a = boss.spiralAngle + b * Math.PI;
+                                enemyShells.push({
+                                    x: boss.x,
+                                    y: boss.y,
+                                    vx: Math.cos(a) * 320,
+                                    vy: Math.sin(a) * 320,
+                                    radius: 7,
+                                    gravity: 0,
+                                    color: '#fbbf24',
+                                    life: 4.0
+                                });
+                            }
+                            sound.playCannonBlast();
+                        }
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.2 * intervalMult;
+                        }
+                    } else if (boss.state === 'foundry_dash') {
+                        boss.x += (boss.dashTargetX - boss.x) * Math.min(1, dt * 6.8);
+                        boss.y += (boss.dashTargetY - boss.y) * Math.min(1, dt * 6.8);
+                        if (Math.random() < 0.5) {
+                            enemyShells.push({
+                                x: boss.x,
+                                y: boss.y,
+                                vx: 0,
+                                vy: -260,
+                                radius: 7,
+                                gravity: 620,
+                                color: '#f97316',
+                                life: 2.5
+                            });
+                        }
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.25 * intervalMult;
+                            game.screenShake = 16;
+                            sound.playExplosion();
+                            bossShockwaves.push({ x: boss.x - 45, y: GROUND_Y, vx: -460, life: 3.4 });
+                            bossShockwaves.push({ x: boss.x + 45, y: GROUND_Y, vx: 460, life: 3.4 });
+                        }
+                    } else if (boss.state === 'thermal_beam' || boss.state === 'twin_beam') {
+                        if (boss.stateTimer <= 0) {
+                            boss.state = boss.state === 'twin_beam' ? 'twin_beam_sweep' : 'beam_sweep';
+                            boss.stateTimer = 1.55 * intervalMult;
+                            sound.playShieldSwap(true);
+                        }
+                    } else if (boss.state === 'beam_sweep' || boss.state === 'twin_beam_sweep') {
+                        const sweepDuration = 1.55 * intervalMult;
+                        const progress = 1 - Math.max(0, boss.stateTimer / sweepDuration);
+                        boss.laserCurrentAng = boss.laserStartAng + (boss.laserEndAng - boss.laserStartAng) * progress;
+
+                        const angles = boss.state === 'twin_beam_sweep'
+                            ? [boss.laserCurrentAng - 0.24, boss.laserCurrentAng + 0.24]
+                            : [boss.laserCurrentAng];
+
+                        for (const ang of angles) {
+                            const endX = boss.x + Math.cos(ang) * 2200;
+                            const endY = boss.y + Math.sin(ang) * 2200;
+                            if (segmentCircleIntersect(boss.x, boss.y, endX, endY, excavator.x, excavator.y, 46)) {
+                                if (isBeamBlockedByShield(boss.x, boss.y, endX, endY)) {
+                                    const { sx, sy } = getShieldCenterAndRadius();
+                                    sound.playShieldBlock();
+                                    spawnParticles(sx, sy, '#22d3ee', 8, 220, 0.3);
+                                } else {
+                                    respawnAtCheckpoint();
+                                    return;
+                                }
+                            }
+                        }
+
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.45 * intervalMult;
+                        }
+                    } else if (boss.state === 'piston_slam') {
+                        boss.x += (boss.slamTargetX - boss.x) * Math.min(1, dt * 4.8);
+                        boss.y += ((GROUND_Y - 370) - boss.y) * Math.min(1, dt * 4.8);
+                        if (boss.stateTimer <= 0) {
+                            boss.state = 'piston_drop';
+                            boss.vy = 690 * speedMult;
+                        }
+                    } else if (boss.state === 'piston_drop') {
+                        boss.y += boss.vy * dt;
+                        if (boss.y >= GROUND_Y - boss.radius) {
+                            boss.y = GROUND_Y - boss.radius;
+                            boss.vy = 0;
+                            boss.state = 'idle';
+                            boss.stateTimer = 1.55 * intervalMult;
+                            game.screenShake = 20;
+                            sound.playExplosion();
+                            spawnParticles(boss.x, GROUND_Y - 6, '#fbbf24', 34, 300, 0.75);
+
+                            const waveCount = boss.phase === 3 ? 3 : 2;
+                            for (let w = 1; w <= waveCount; w++) {
+                                bossShockwaves.push({ x: boss.x - 40 * w, y: GROUND_Y, vx: -(340 + w * 125), life: 3.4 });
+                                bossShockwaves.push({ x: boss.x + 40 * w, y: GROUND_Y, vx: (340 + w * 125), life: 3.4 });
+                            }
+                        }
+                    }
+                }
+            }
+
+            const footOffset = 28;
+            for (let i = magmaGeysers.length - 1; i >= 0; i--) {
+                const mg = magmaGeysers[i];
+                if (mg.warnTimer > 0) {
+                    mg.warnTimer -= dt;
+                    if (mg.warnTimer <= 0) {
+                        mg.active = true;
+                        game.screenShake = Math.max(game.screenShake, 9);
+                        sound.playExplosion();
+                        spawnParticles(mg.x, GROUND_Y - 12, '#f97316', 18, 280, 0.55);
+                    }
+                } else {
+                    mg.eruptTimer -= dt;
+                    if (
+                        !excavator.flyMode &&
+                        Math.abs(excavator.x - mg.x) < mg.w * 0.45 &&
+                        excavator.y + footOffset > GROUND_Y - 260
+                    ) {
+                        respawnAtCheckpoint();
+                        return;
+                    }
+                    if (mg.eruptTimer <= 0) {
+                        magmaGeysers.splice(i, 1);
+                    }
+                }
+            }
+
+            for (let i = bossShockwaves.length - 1; i >= 0; i--) {
+                const sw = bossShockwaves[i];
+                sw.x += sw.vx * dt;
+                sw.life -= dt;
+                if (!excavator.flyMode && Math.abs(excavator.x - sw.x) < 24 && excavator.y + footOffset > GROUND_Y - 34) {
+                    respawnAtCheckpoint();
+                    return;
+                }
+                if (sw.life <= 0) bossShockwaves.splice(i, 1);
+            }
+
+            for (let i = enemyShells.length - 1; i >= 0; i--) {
+                const es = enemyShells[i];
+                if (es.gravity) es.vy += es.gravity * dt;
+                es.x += es.vx * dt;
+                es.y += es.vy * dt;
+                es.life -= dt;
+
+                if (isBlockedByShield(es.x, es.y)) {
+                    sound.playShieldBlock();
+                    spawnParticles(es.x, es.y, '#22d3ee', 14, 220, 0.45);
+                    enemyShells.splice(i, 1);
+                    continue;
+                }
+
+                if (Math.hypot(es.x - excavator.x, es.y - excavator.y) < 28 + es.radius) {
+                    respawnAtCheckpoint();
+                    return;
+                }
+
+                let hitPlatform = false;
+                const inBossAreaEnemyProj = boss && boss.active && !boss.defeated && es.x >= boss.arenaMinX && es.x <= boss.arenaMaxX;
+                if (!inBossAreaEnemyProj) {
+                    for (const p of platforms) {
+                        if (es.x > p.x && es.x < p.x + p.w && es.y > p.y && es.y < p.y + p.h) {
+                            hitPlatform = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hitPlatform || es.life <= 0) {
+                    if (hitPlatform) spawnParticles(es.x, es.y, es.color || '#ef4444', 8, 150, 0.35);
+                    enemyShells.splice(i, 1);
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.vy += 320 * dt;
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+
+            let targetCamX = Math.max(0, excavator.x - width * 0.34);
+            let targetCamY = Math.min(GROUND_Y - height * 0.66, excavator.y - height * 0.52);
+
+            if (boss && boss.active && !boss.defeated) {
+                const midX = (excavator.x + boss.x) * 0.5;
+                targetCamX = midX - width * 0.5;
+                targetCamX = Math.max(boss.arenaMinX - 100, Math.min(boss.arenaMaxX - width + 100, targetCamX));
+            }
+
+            game.cameraX += (targetCamX - game.cameraX) * Math.min(1, dt * 5.5);
+            game.cameraY += (targetCamY - game.cameraY) * Math.min(1, dt * 5.0);
+
+            const totalMeters = Math.floor((FINISH_X - START_X) / 10);
+            const meters = Math.min(totalMeters, Math.max(0, Math.floor((excavator.x - START_X) / 10)));
+            document.getElementById('distanceVal').textContent = meters;
+
+            if (excavator.x >= FINISH_X && (!boss || boss.defeated)) {
+                game.won = true;
+                music.setMode('victory');
+                sound.playShieldSwap(true);
+                document.getElementById('modalBadge').textContent = '★';
+                document.getElementById('modalTitle').textContent = 'SMELTER FOUNDRY CLEARED!';
+                document.getElementById('modalDesc').textContent =
+                    'You survived the hydraulic presses, molten vats, and dismantled the 3-phase Vulcan Forge Core!';
+                document.getElementById('statsBox').classList.remove('hidden');
+                document.getElementById('statTime').textContent = game.elapsedTime.toFixed(1) + 's';
+                document.getElementById('statShots').textContent = game.shotsFired;
+                document.getElementById('startBtn').textContent = 'PLAY AGAIN';
+                document.getElementById('overlayModal').classList.remove('hidden');
+            }
+        }
+
+        function render() {
+            ctx.save();
+            ctx.fillStyle = '#110907';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.fillStyle = '#1e110c';
+            for (let i = 0; i < 16; i++) {
+                const fx = ((i * 380 - game.cameraX * 0.22) % (width + 460)) - 220;
+                ctx.fillRect(fx, 0, 56, height);
+                ctx.fillRect(fx - 30, 120 + (i % 3) * 70, 116, 22);
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+                ctx.beginPath();
+                ctx.arc(fx + 28, height - 180, 42, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#1e110c';
+            }
+
+            const shakeX = game.screenShake > 0 ? (Math.random() - 0.5) * game.screenShake : 0;
+            const shakeY = game.screenShake > 0 ? (Math.random() - 0.5) * game.screenShake : 0;
+            ctx.translate(-game.cameraX + shakeX, -game.cameraY + shakeY);
+
+            for (const pit of slagPits) {
+                if (pit.x + pit.w < game.cameraX - 100 || pit.x > game.cameraX + width + 100) continue;
+                ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
+                ctx.fillRect(pit.x, pit.y, pit.w, pit.h);
+                ctx.fillStyle = '#fbbf24';
+                for (let sx = pit.x + 12; sx < pit.x + pit.w; sx += 36) {
+                    const waveH = Math.sin(performance.now() * 0.006 + sx) * 5;
+                    ctx.fillRect(sx, pit.y + waveH, 20, 6);
+                }
+            }
+
+            for (const sv of steamVents) {
+                if (sv.x + sv.w < game.cameraX - 100 || sv.x > game.cameraX + width + 100) continue;
+                if (sv.active) {
+                    const grad = ctx.createLinearGradient(0, sv.y, 0, sv.y - sv.h);
+                    grad.addColorStop(0, 'rgba(226, 232, 240, 0.38)');
+                    grad.addColorStop(1, 'rgba(226, 232, 240, 0.0)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(sv.x, sv.y - sv.h, sv.w, sv.h);
+                } else {
+                    const aboutToActivate = (sv.idleDuration - sv.timer) < 0.45;
+                    if (aboutToActivate) {
+                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([6, 6]);
+                        ctx.strokeRect(sv.x + 4, sv.y - 70, sv.w - 8, 70);
+                        ctx.setLineDash([]);
+                    }
+                }
+
+                ctx.fillStyle = '#291a14';
+                ctx.fillRect(sv.x - 6, sv.y + 4, sv.w + 12, 16);
+                ctx.fillStyle = sv.active ? '#334155' : '#1e293b';
+                ctx.fillRect(sv.x - 4, sv.y - 8, sv.w + 8, 12);
+                ctx.strokeStyle = sv.active ? '#38bdf8' : '#64748b';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(sv.x - 4, sv.y - 8, sv.w + 8, 12);
+            }
+
+            for (const p of platforms) {
+                if (p.x + p.w < game.cameraX - 100 || p.x > game.cameraX + width + 100) continue;
+                ctx.fillStyle = '#291a14';
+                ctx.fillRect(p.x, p.y, p.w, p.h);
+                ctx.fillStyle = '#3f281f';
+                ctx.fillRect(p.x, p.y, p.w, 10);
+                ctx.fillStyle = '#f59e0b';
+                for (let sx = p.x + 12; sx < p.x + p.w - 20; sx += 48) {
+                    ctx.fillRect(sx, p.y + 3, 20, 4);
+                }
+            }
+
+            for (const mp of movingPlatforms) {
+                if (mp.x + mp.w < game.cameraX - 100 || mp.x > game.cameraX + width + 100) continue;
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(mp.x, mp.y, mp.w, mp.h);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(mp.x, mp.y, mp.w, mp.h);
+            }
+
+            for (const cr of crushers) {
+                if (cr.x + cr.w < game.cameraX - 100 || cr.x > game.cameraX + width + 100) continue;
+                const col = getCrusherColumnRect(cr);
+
+                ctx.fillStyle = '#251712';
+                ctx.fillRect(col.x, col.y, col.w, col.h);
+                ctx.strokeStyle = '#d97706';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(col.x, col.y, col.w, col.h);
+
+                const slotW = 22;
+                const slotH = 74;
+                const slotX = cr.x + cr.w * 0.5 - slotW * 0.5;
+                const slotY = col.y + col.h - slotH - 6;
+                ctx.fillStyle = '#180e0a';
+                ctx.fillRect(slotX, slotY, slotW, slotH);
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(slotX, slotY, slotW, slotH);
+
+                ctx.fillStyle = cr.state === 'telegraph' ? '#92400e' : '#33221b';
+                ctx.fillRect(cr.x, cr.currentY, cr.w, cr.h);
+                ctx.strokeStyle = cr.state === 'slamming' ? '#fbbf24' : '#f59e0b';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(cr.x, cr.currentY, cr.w, cr.h);
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(cr.x + 6, cr.currentY, cr.w - 12, 5);
+
+                ctx.fillStyle = '#d97706';
+                for (let hx = cr.x + 8; hx < cr.x + cr.w - 12; hx += 22) {
+                    ctx.fillRect(hx, cr.currentY + cr.h - 9, 12, 9);
+                }
+            }
+
+            for (const s of spikes) {
+                if (s.x + s.w < game.cameraX - 80 || s.x > game.cameraX + width + 80) continue;
+                const count = Math.floor(s.w / 16);
+                for (let i = 0; i < count; i++) {
+                    const bx = s.x + i * 16;
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.moveTo(bx, s.y + s.h);
+                    ctx.lineTo(bx + 8, s.y);
+                    ctx.lineTo(bx + 16, s.y + s.h);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            for (const cp of checkpoints) {
+                if (cp.x < game.cameraX - 120 || cp.x > game.cameraX + width + 120) continue;
+                ctx.strokeStyle = cp.activated ? '#34d399' : '#64748b';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cp.x, cp.y);
+                ctx.lineTo(cp.x, cp.y - 68);
+                ctx.stroke();
+
+                ctx.fillStyle = cp.activated ? '#10b981' : '#475569';
+                ctx.beginPath();
+                ctx.moveTo(cp.x, cp.y - 68);
+                ctx.lineTo(cp.x + 34, cp.y - 54);
+                ctx.lineTo(cp.x, cp.y - 40);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = cp.activated ? '#6ee7b7' : '#94a3b8';
+                ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(cp.label, cp.x, cp.y - 76);
+            }
+
+            for (const pw of powerups) {
+                if (pw.collected || pw.x < game.cameraX - 80 || pw.x > game.cameraX + width + 80) continue;
+                ctx.save();
+                ctx.translate(pw.x, pw.y);
+                const pulse = Math.sin(performance.now() * 0.008) * 6;
+                const glowColor = pw.type === 'tri_barrel' ? '#fbbf24' : (pw.type === 'aegis_nova' ? '#22d3ee' : (pw.type === 'thermal_surge' ? '#f97316' : (pw.type === 'laser' ? '#ef4444' : '#34d399')));
+
+                ctx.strokeStyle = glowColor;
+                ctx.lineWidth = 4;
+                ctx.shadowColor = glowColor;
+                ctx.shadowBlur = 18;
+                ctx.beginPath();
+                ctx.arc(0, 0, pw.radius + 8 + pulse * 0.4, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = glowColor;
+                ctx.beginPath();
+                ctx.arc(0, 0, pw.radius + pulse * 0.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#110907';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-52, -38, 104, 22, 6);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 10px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(pw.label, 0, -23);
+                ctx.restore();
+            }
+
+            const gateLocked = boss && !boss.defeated;
+            ctx.strokeStyle = gateLocked ? '#ef4444' : '#34d399';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(FINISH_X - 24, GROUND_Y - 140, 48, 140);
+            ctx.fillStyle = gateLocked ? 'rgba(239, 68, 68, 0.22)' : 'rgba(16, 185, 129, 0.25)';
+            ctx.fillRect(FINISH_X - 24, GROUND_Y - 140, 48, 140);
+            ctx.fillStyle = gateLocked ? '#fca5a5' : '#6ee7b7';
+            ctx.font = 'bold 13px "Chakra Petch", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(gateLocked ? 'DESTROY CORE' : 'EXTRACTION', FINISH_X, GROUND_Y - 152);
+
+            for (const en of enemies) {
+                if (en.x < game.cameraX - 100 || en.x > game.cameraX + width + 100) continue;
+                ctx.save();
+                ctx.translate(en.x, en.y);
+
+                if (en.type === 'furnace_turret') {
+                    ctx.fillStyle = '#3f281f';
+                    ctx.beginPath();
+                    ctx.roundRect(-24, -14, 48, 28, 6);
+                    ctx.fill();
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.arc(Math.sign(excavator.x - en.x) * 12, -2, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (en.type === 'slag_spitter') {
+                    ctx.fillStyle = '#291a14';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.lineWidth = 3.5;
+                    ctx.strokeStyle = '#f97316';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#f97316';
+                    ctx.fillRect(-10, -en.radius - 6, 20, 10);
+                } else if (en.type === 'forge_sentinel') {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.beginPath();
+                    ctx.roundRect(-24, -28, 48, 56, 10);
+                    ctx.fill();
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.arc(Math.sign(excavator.x - en.x) * 9, -8, 9, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = '#291a14';
+                    ctx.beginPath();
+                    ctx.moveTo(-24, 0);
+                    ctx.lineTo(0, -18);
+                    ctx.lineTo(24, 0);
+                    ctx.lineTo(0, 18);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = '#110907';
+                ctx.fillRect(-20, -en.radius - 14, 40, 5);
+                ctx.fillStyle = en.type === 'cinder_skimmer' ? '#fbbf24' : (en.type === 'slag_spitter' ? '#f97316' : '#ef4444');
+                ctx.fillRect(-20, -en.radius - 14, 40 * (en.hp / en.maxHp), 5);
+                ctx.restore();
+            }
+
+            for (const mg of magmaGeysers) {
+                if (mg.warnTimer > 0) {
+                    ctx.fillStyle = 'rgba(249, 115, 22, 0.35)';
+                    ctx.fillRect(mg.x - mg.w * 0.5, GROUND_Y - 16, mg.w, 16);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(mg.x - mg.w * 0.5, GROUND_Y - 16, mg.w, 16);
+                } else {
+                    const grad = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y - 260);
+                    grad.addColorStop(0, '#fbbf24');
+                    grad.addColorStop(0.5, '#f97316');
+                    grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(mg.x - mg.w * 0.45, GROUND_Y - 260, mg.w * 0.9, 260);
+                }
+            }
+
+            if (boss && !boss.defeated) {
+                ctx.save();
+                ctx.translate(boss.x, boss.y);
+
+                if (boss.state === 'thermal_beam' || boss.state === 'twin_beam') {
+                    const angles = boss.state === 'twin_beam'
+                        ? [boss.laserStartAng - 0.24, boss.laserStartAng + 0.24]
+                        : [boss.laserStartAng];
+                    ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+                    ctx.lineWidth = 3;
+                    ctx.setLineDash([12, 10]);
+                    for (const ang of angles) {
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(Math.cos(ang) * 2200, Math.sin(ang) * 2200);
+                        ctx.stroke();
+                    }
+                    ctx.setLineDash([]);
+                } else if (boss.state === 'beam_sweep' || boss.state === 'twin_beam_sweep') {
+                    const angles = boss.state === 'twin_beam_sweep'
+                        ? [boss.laserCurrentAng - 0.24, boss.laserCurrentAng + 0.24]
+                        : [boss.laserCurrentAng];
+                    for (const ang of angles) {
+                        ctx.strokeStyle = '#ef4444';
+                        ctx.lineWidth = 14;
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(Math.cos(ang) * 2200, Math.sin(ang) * 2200);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = '#fef08a';
+                        ctx.lineWidth = 5;
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+                        ctx.lineTo(Math.cos(ang) * 2200, Math.sin(ang) * 2200);
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.save();
+                ctx.rotate(boss.coreSpin);
+                ctx.strokeStyle = boss.phase === 3 ? '#ef4444' : (boss.phase === 2 ? '#f97316' : '#fbbf24');
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                for (let p = 0; p < 8; p++) {
+                    const a = (p / 8) * Math.PI * 2;
+                    const r = p % 2 === 0 ? boss.radius + 14 : boss.radius - 4;
+                    if (p === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                    else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                }
+                ctx.closePath();
+                ctx.stroke();
+                ctx.restore();
+
+                const hullColor = boss.hitFlash > 0 ? '#ffffff' : (boss.phase === 3 ? '#7f1d1d' : (boss.phase === 2 ? '#431407' : '#291a14'));
+                ctx.fillStyle = hullColor;
+                ctx.strokeStyle = boss.phase === 3 ? '#ef4444' : '#f59e0b';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.arc(0, 0, boss.radius - 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = boss.phase === 3 ? '#fef08a' : '#fbbf24';
+                ctx.shadowColor = '#f59e0b';
+                ctx.shadowBlur = 22;
+                ctx.beginPath();
+                ctx.arc(Math.sign(excavator.x - boss.x) * 14, 0, 22, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.restore();
+            }
+
+            for (const sw of bossShockwaves) {
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.moveTo(sw.x - 18, sw.y);
+                ctx.lineTo(sw.x, sw.y - 34);
+                ctx.lineTo(sw.x + 18, sw.y);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            for (const nw of novaWaves) {
+                const alpha = Math.max(0, nw.life / nw.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 5;
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 16;
+                ctx.beginPath();
+                ctx.arc(nw.x, nw.y, nw.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.save();
+            const ex = excavator.x;
+            const ey = excavator.y;
+
+            for (let leg = 0; leg < 2; leg++) {
+                const phase = excavator.walkPhase + leg * Math.PI;
+                const hipX = ex + (leg === 0 ? -14 : 14);
+                const hipY = ey + 10;
+                const strideX = excavator.onGround ? Math.sin(phase) * 14 : (leg === 0 ? -8 : 8);
+                const liftY = excavator.onGround ? Math.max(0, -Math.cos(phase) * 8) : 6;
+                const footX = hipX + strideX;
+                const footY = ey + 28 - liftY;
+                const kneeX = (hipX + footX) * 0.5 + excavator.facing * 9;
+                const kneeY = (hipY + footY) * 0.5 - 3;
+
+                ctx.strokeStyle = leg === 0 ? '#64748b' : '#94a3b8';
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(hipX, hipY);
+                ctx.lineTo(kneeX, kneeY);
+                ctx.lineTo(footX, footY);
+                ctx.stroke();
+
+                ctx.fillStyle = excavator.jumpBoostTimer > 0 ? '#34d399' : '#f59e0b';
+                ctx.fillRect(footX - 9, footY - 3, 18, 6);
+            }
+
+            ctx.fillStyle = excavator.speedBoostTimer > 0 ? '#f97316' : (excavator.jumpBoostTimer > 0 ? '#34d399' : '#f59e0b');
+            ctx.beginPath();
+            ctx.roundRect(ex - 32, ey - 20, 64, 30, 8);
+            ctx.fill();
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            ctx.fillStyle = '#110907';
+            ctx.beginPath();
+            ctx.roundRect(ex + (excavator.facing > 0 ? 4 : -26), ey - 16, 22, 16, 4);
+            ctx.fill();
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(excavator.armShoulder.x, excavator.armShoulder.y);
+            ctx.lineTo(excavator.armElbow.x, excavator.armElbow.y);
+            ctx.lineTo(excavator.armWrist.x, excavator.armWrist.y);
+            ctx.stroke();
+
+            for (const jt of [excavator.armShoulder, excavator.armElbow, excavator.armWrist]) {
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(jt.x, jt.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            ctx.translate(excavator.armWrist.x, excavator.armWrist.y);
+            ctx.rotate(excavator.gunAngle);
+            ctx.fillStyle = '#291d18';
+            ctx.fillRect(0, -7, 34 - excavator.recoilAnim * 8, 14);
+            ctx.fillStyle = excavator.triBarrelTimer > 0 ? '#fbbf24' : '#f97316';
+            ctx.fillRect(26 - excavator.recoilAnim * 8, -9, 10, 18);
+
+            if (excavator.laserBoostTimer > 0 && excavator.firingLaserBeam) {
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 10;
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 18;
+                ctx.beginPath();
+                ctx.moveTo(34, 0);
+                ctx.lineTo(1200, 0);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#fef08a';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(34, 0);
+                ctx.lineTo(1200, 0);
+                ctx.stroke();
+            }
+
+            if (excavator.shieldActive) {
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = excavator.shieldRadiusBoostTimer > 0 ? 9 : 6;
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = excavator.shieldRadiusBoostTimer > 0 ? 24 : 16;
+                ctx.beginPath();
+                ctx.arc(28, 0, excavator.shieldRadiusBoostTimer > 0 ? 78 : 48, excavator.shieldRadiusBoostTimer > 0 ? -1.42 : -0.95, excavator.shieldRadiusBoostTimer > 0 ? 1.42 : 0.95);
+                ctx.stroke();
+            }
+
+            if (excavator.dualCannonTimer > 0) {
+                ctx.save();
+                ctx.translate(-excavator.facing * 16, -6);
+                ctx.rotate(excavator.gunAngle * 0.85);
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(0, -6, 28, 12);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillRect(22, -8, 8, 16);
+                ctx.restore();
+            }
+            ctx.restore();
+            ctx.restore();
+
+            for (const sh of playerShells) {
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.arc(sh.x, sh.y, sh.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (const es of enemyShells) {
+                ctx.fillStyle = es.color || '#ef4444';
+                ctx.beginPath();
+                ctx.arc(es.x, es.y, es.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            for (const pt of particles) {
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.restore();
+        }
+
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            update(dt);
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                keys.up = true;
+                if (!excavator.flyMode && !keys.jumpHeld) requestJump();
+                keys.jumpHeld = true;
+            }
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+                keys.down = true;
+            }
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (!excavator.flyMode && !keys.jumpHeld) requestJump();
+                keys.jumpHeld = true;
+            }
+            if (e.code === 'KeyF') toggleFlightMode();
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleShield();
+            if (e.code === 'KeyR' && game.started) respawnAtCheckpoint();
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+                keys.up = false;
+                keys.jumpHeld = false;
+            }
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.down = false;
+            if (e.code === 'Space') keys.jumpHeld = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            pointer.screenX = e.clientX;
+            pointer.screenY = e.clientY;
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) excavator.firingLaserBeam = false;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0) triggerPrimaryAction();
+            if (e.button === 2) toggleShield();
+        });
+
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        document.getElementById('startBtn').addEventListener('click', () => {
+            sound.init();
+            music.start();
+            resetFullRun();
+        });
+
+        document.getElementById('bossTeleportBtn').addEventListener('click', () => {
+            music.start();
+            teleportToBoss();
+        });
+        document.getElementById('flyToggleBtn').addEventListener('click', () => {
+            if (!game.started) {
+                document.getElementById('overlayModal').classList.add('hidden');
+                game.started = true;
+            }
+            toggleFlightMode();
+        });
+        document.getElementById('resetBtn').addEventListener('click', () => resetFullRun());
+        document.getElementById('shieldToggleBtn').addEventListener('click', () => toggleShield());
+        document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+            sound.enabled = !sound.enabled;
+            if (sound.enabled) music.start(); else music.stop();
+            e.target.textContent = sound.enabled ? 'SFX: ON' : 'SFX: OFF';
+        });
+
+        const bindHold = (id, setter) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); setter(true); });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); setter(false); });
+        };
+        bindHold('touchLeft', (v) => keys.left = v);
+        bindHold('touchRight', (v) => keys.right = v);
+
+        const touchJump = document.getElementById('touchJump');
+        if (touchJump) touchJump.addEventListener('touchstart', (e) => { e.preventDefault(); requestJump(); });
+
+        const touchShield = document.getElementById('touchShield');
+        if (touchShield) touchShield.addEventListener('touchstart', (e) => { e.preventDefault(); toggleShield(); });
+
+        const touchFire = document.getElementById('touchFire');
+        if (touchFire) touchFire.addEventListener('touchstart', (e) => { e.preventDefault(); triggerPrimaryAction(); });
+
+        window.onload = function () {
+            buildCourse();
+            updateAmmoHUD();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

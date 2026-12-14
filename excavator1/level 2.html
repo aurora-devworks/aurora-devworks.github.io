@@ -301,7 +301,7 @@
                     this.tick();
                     let interval = 200;
                     if (this.mode === 'boss_p2') interval = 135;
-                    else if (this.mode === 'boss_p1') interval = 160;
+                    else if (this.mode === 'boss_p1') interval = 155;
                     else if (this.mode === 'victory') interval = 220;
                     this.timer = setTimeout(playStep, interval);
                 };
@@ -327,12 +327,11 @@
                     77.78, 87.31, 98.00, 116.54,
                     130.81, 116.54, 98.00, 87.31
                 ];
-                // Bright, rhythmic synth lead for Phase 1
-                const bossP1Lead = [
-                    293.66, 349.23, 440.00, 349.23,
-                    392.00, 440.00, 523.25, 440.00,
-                    261.63, 329.63, 392.00, 329.63,
-                    349.23, 392.00, 440.00, 587.33
+                const bossP1Bass = [
+                    82.41, 82.41, 98.00, 110.00,
+                    82.41, 123.47, 110.00, 98.00,
+                    73.42, 73.42, 87.31, 98.00,
+                    73.42, 110.00, 98.00, 87.31
                 ];
                 const bossBass = [
                     73.42, 73.42, 87.31, 98.00,
@@ -348,7 +347,7 @@
                 ];
 
                 let notes = canyonBass;
-                if (this.mode === 'boss_p1') notes = bossP1Lead;
+                if (this.mode === 'boss_p1') notes = bossP1Bass;
                 else if (this.mode === 'boss_p2') notes = bossBass;
                 else if (this.mode === 'victory') notes = victoryBass;
 
@@ -357,9 +356,9 @@
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
                 if (this.mode === 'boss_p1') {
-                    osc.type = 'square';
-                    gain.gain.setValueAtTime(0.09, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.type = 'sawtooth';
+                    gain.gain.setValueAtTime(0.13, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
                 } else {
                     osc.type = (this.mode === 'victory' || this.mode === 'boss_p2') ? 'sawtooth' : 'triangle';
                     gain.gain.setValueAtTime(this.mode === 'victory' ? 0.22 : 0.14, now);
@@ -370,7 +369,7 @@
                 osc.connect(gain);
                 gain.connect(this.ctx.destination);
                 osc.start(now);
-                osc.stop(now + (this.mode === 'boss_p1' ? 0.15 : 0.21));
+                osc.stop(now + (this.mode === 'boss_p1' ? 0.18 : 0.21));
 
                 this.step++;
             }
@@ -516,9 +515,9 @@
             ];
 
             acidPits = [
-                { x: 4180, y: GROUND_Y + 25, w: 2300, h: 120 },
-                { x: 7240, y: GROUND_Y + 25, w: 2340, h: 120 },
-                { x: 13520, y: GROUND_Y + 25, w: 2660, h: 120 }
+                { x: 4180, y: GROUND_Y + 12, w: 2300, h: 520 },
+                { x: 7240, y: GROUND_Y + 12, w: 2340, h: 520 },
+                { x: 13520, y: GROUND_Y + 12, w: 2660, h: 520 }
             ];
 
             checkpoints = [
@@ -1206,7 +1205,7 @@
                 }
 
                 for (const pit of acidPits) {
-                    if (excavator.x > pit.x && excavator.x < pit.x + pit.w && excavator.y + footOffset > pit.y) {
+                    if (excavator.x > pit.x && excavator.x < pit.x + pit.w && excavator.y + footOffset > pit.y + 13) {
                         respawnAtCheckpoint();
                         return;
                     }
@@ -1416,7 +1415,8 @@
                         const ang = Math.atan2(excavator.y - en.y, excavator.x - en.x);
                         if (en.type === 'mini_driller') {
                             en.shootTimer = 1.65;
-                            en.abilityCycle = ((en.abilityCycle || 0) + 1) % 3;
+                            const cycleMod = en.isBossSummon ? 3 : 2;
+                            en.abilityCycle = ((en.abilityCycle || 0) + 1) % cycleMod;
                             if (en.abilityCycle === 0) {
                                 for (let b = -2; b <= 2; b++) {
                                     enemyShells.push({
@@ -1445,15 +1445,9 @@
                                     life: 4.5
                                 });
                                 sound.playCannonBlast();
-                            } else {
-                                if (en.isBossSummon) {
-                                    en.slamState = 'rising';
-                                    en.slamTimer = 0.55;
-                                } else {
-                                    bossShockwaves.push({ x: en.x - 24, y: GROUND_Y, vx: -340, life: 2.6 });
-                                    bossShockwaves.push({ x: en.x + 24, y: GROUND_Y, vx: 340, life: 2.6 });
-                                    sound.playCannonBlast();
-                                }
+                            } else if (en.isBossSummon) {
+                                en.slamState = 'rising';
+                                en.slamTimer = 0.55;
                             }
                         } else if (en.type === 'orb_weaver') {
                             en.shootTimer = 1.9;
